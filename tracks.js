@@ -43,27 +43,27 @@ module.exports = function (h) {
   }
 
   async function countries(page, url, spec) {
-    await goto(page, url + '?tab=countryAvailability'); await settle(page, /Countries\/regions/);
-    const cur = await page.evaluate(() => (document.body.innerText.match(/All countries\/regions \((\d+)\)/) || [])[1]);
+    await goto(page, url + '?tab=countryAvailability'); await settle(page, /Countries\s*\/\s*regions/);
+    const cur = await page.evaluate(() => (document.body.innerText.match(/All countries\s*\/\s*regions \((\d+)\)/) || [])[1]);
     const synced = await page.evaluate(() => (document.body.innerText.match(/Synced with production[^\n]*/) || [])[0]);
     if (synced && (spec === 'all' || spec === 'sync')) { log('    ✓ ' + synced.replace(/\s+/g, ' ').trim()); return; }
     if (spec === 'sync') {
       // testing tracks: follow the production countries/regions
-      const sync = visibleBtn(page, /^\s*Add and sync countries\/regions\s*$/).first();
+      const sync = visibleBtn(page, /^\s*Add and sync countries\s*\/\s*regions\s*$/).first();
       if (!(await sync.count())) { log('    already synced with production or not a testing track'); return; }
       if (DRY) { log('    (dry run) would sync with production'); return; }
       await sync.click(); await page.waitForTimeout(2000);
       const ok = page.locator('[role="dialog"]:visible').locator('button, [role="button"]').filter({ hasText: /sync|Add|Confirm|Save/i }).last();
       if (await ok.count()) await ok.click(); await page.waitForTimeout(3000);
-      const after = await page.evaluate(() => (document.body.innerText.match(/All countries\/regions \((\d+)\)/) || [])[1]);
+      const after = await page.evaluate(() => (document.body.innerText.match(/All countries\s*\/\s*regions \((\d+)\)/) || [])[1]);
       log(`    ✓ synced with production${after ? ` (${after} countries/regions)` : ''}`);
       return;
     }
-    const add = visibleBtn(page, /^\s*(Add countries\/regions|Edit countries\/regions)\s*$/).first();
+    const add = visibleBtn(page, /^\s*(Add countries\s*\/\s*regions|Edit countries\s*\/\s*regions)\s*$/).first();
     if (await add.count() && !(await add.isDisabled())) {
       await add.click(); await page.waitForTimeout(2000);
       // testing tracks ask first whether to stop syncing with production
-      const go = page.locator('[role="dialog"]:visible').locator('button, [role="button"]').filter({ hasText: /^\s*Add countries\/regions\s*$/ });
+      const go = page.locator('[role="dialog"]:visible').locator('button, [role="button"]').filter({ hasText: /^\s*Add countries\s*\/\s*regions\s*$/ });
       if (await go.count()) { await go.first().click(); await page.waitForTimeout(2500); }
     }
     await page.locator('mat-checkbox[aria-label="Select all rows"]').waitFor({ timeout: 30000 });

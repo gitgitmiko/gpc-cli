@@ -108,7 +108,9 @@ async function open() {
 }
 
 async function goto(page, url) {
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  // selectors match English text: force the English UI whatever the Google account language is (e.g. Indonesian)
+  const u = new URL(url); if (/google\.com$/.test(u.hostname)) u.searchParams.set('hl', 'en');
+  await page.goto(u.toString(), { waitUntil: 'domcontentloaded' });
   if (/accounts\.google\.com/.test(page.url())) die('session expired: run "gpc-cli login" again', 3);
 }
 
@@ -130,7 +132,8 @@ async function developerId(page) {
   await page.waitForURL(/\/developers\/\d+\/|\/signup|choose/i, { timeout: 45000 }).catch(() => {});
   let m = page.url().match(/developers\/(\d+)/);
   if (!m) {   // "Choose developer account" screen: take the only/first entry
-    const entry = page.locator('a[href*="/developers/"]').first();
+    const entry = page.locator('a[href*="/developers/"], developer-item').first();
+    await entry.waitFor({ timeout: 30000 }).catch(() => {});
     if (await entry.count()) { await entry.click(); await page.waitForURL(/developers\/\d+/); m = page.url().match(/developers\/(\d+)/); }
   }
   if (!m) die('no Play developer account for this Google account (' + page.url() + '); run login with the right account or pass --developer <id>');
