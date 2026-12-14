@@ -13,8 +13,10 @@ const PROP = { banner: 'admobBannerId', interstitial: 'admobInterstitialId', 're
 
 module.exports = ({ log, die, DRY }) => {
   const text = page => page.evaluate(() => document.body.innerText);
+  // selectors match English text: force the English UI whatever the account language is (e.g. Indonesian)
+  const en = url => { const u = new URL(url); u.searchParams.set('hl', 'en'); return u.toString(); };
   async function go(page, url) {
-    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.goto(en(url), { waitUntil: 'domcontentloaded' });
     if (/accounts\.google\.com/.test(page.url())) die('session expired: run "gpc-cli login" again', 3);
     if (/signup|welcome/i.test(page.url())) die('this Google account has no AdMob account (' + page.url() + ')');
   }

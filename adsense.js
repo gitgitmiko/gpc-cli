@@ -22,9 +22,11 @@ module.exports = ({ log, die, DRY }) => {
   const clean = d => String(d || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
   const btn = (page, re) => page.locator('button:visible, material-button:visible, [role=button]:visible').filter({ hasText: re });
 
+  // selectors match English text: force the English UI whatever the account language is (e.g. Indonesian)
+  const en = url => { const u = new URL(url); u.searchParams.set('hl', 'en'); return u.toString(); };
   async function go(page, path) {
     if (!BASE) {
-      await page.goto('https://adsense.google.com/adsense/u/0/', { waitUntil: 'domcontentloaded' });
+      await page.goto(en('https://adsense.google.com/adsense/u/0/'), { waitUntil: 'domcontentloaded' });
       for (let i = 0; i < 30 && !/pub-\d+/.test(page.url()); i++) {
         if (/accounts\.google\.com/.test(page.url())) die('session expired: run "gpc-cli login" again', 3);
         await page.waitForTimeout(1000);
@@ -33,7 +35,7 @@ module.exports = ({ log, die, DRY }) => {
       if (!PUB) die('this Google account has no AdSense account (' + page.url() + ')');
       BASE = `https://adsense.google.com/adsense/u/0/${PUB}/`;
     }
-    await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+    await page.goto(en(BASE + path), { waitUntil: 'domcontentloaded' });
     if (/accounts\.google\.com/.test(page.url())) die('session expired: run "gpc-cli login" again', 3);
   }
   async function waitText(page, re, ms = 60000) {
