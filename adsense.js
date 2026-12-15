@@ -10,6 +10,7 @@
 //                                         pick the verification method (default code), tick "I've placed the code"
 //                                         and press Verify (runs check first; meta = <meta name="google-adsense-account">)
 //   adsense request-review <domain>       send the site for review
+//   adsense auto-optimize <domain> on|off Auto optimize (Google's ad format experiments) for one site
 //   adsense units                         existing ad units (name, slot id, type)
 //   adsense create-unit --name n [--type display|in-article|multiplex] [--out file.html]
 //                                         create an ad unit and print the <ins> snippet with its data-ad-slot
@@ -161,6 +162,29 @@ module.exports = ({ log, die, DRY }) => {
     return { domain, requested: true };
   }
 
+  // ---------------------------------------------------------------- per-site ad settings
+  async function autoOptimize(page, domain, want) {
+    if (!['on', 'off'].includes(want)) die('usage: adsense auto-optimize <domain> on|off');
+    const before = (await sites(page)).find(s => s.site === domain);
+    if (!before) die(`${domain} is not in AdSense (adsense sites)`);
+    if (String(before.autoOptimise).toLowerCase() === want) { log(`  ${domain}: Auto optimize already ${want.toUpperCase()}`); return before; }
+    if (DRY) { log(`  would turn Auto optimize ${want.toUpperCase()} for ${domain}`); return null; }
+    await go(page, 'myads/sites/preview?url=' + encodeURIComponent(domain));
+    await waitText(page, /Ad settings/);
+    const gotIt = page.getByText('Got it', { exact: true });
+    if (await gotIt.count()) await gotIt.first().click().catch(() => {});
+    await page.getByRole('tab', { name: 'Auto optimize' }).first().click(); // the text itself is covered by a ripple
+    const sw = page.getByRole('switch', { name: 'Auto optimize' }).first();
+    await sw.waitFor({ timeout: 60000 });
+    if ((await sw.getAttribute('aria-checked') === 'true') !== (want === 'on')) await sw.click();
+    await btn(page, /^\s*Apply to site\s*$/).first().click();
+    await page.waitForTimeout(6000);
+    const after = (await sites(page)).find(s => s.site === domain);
+    if (String(after && after.autoOptimise).toLowerCase() !== want) throw new Error(`Auto optimize for ${domain} is still ${after && after.autoOptimise} after saving`);
+    log(`  ✓ ${domain}: Auto optimize ${want.toUpperCase()}`);
+    return after;
+  }
+
   // ---------------------------------------------------------------- ad units
   async function units(page) {
     await go(page, 'myads/units');
@@ -215,8 +239,9 @@ module.exports = ({ log, die, DRY }) => {
     if (sub === 'add-site') return addSite(page, d);
     if (sub === 'verify') return verify(page, d, args.method || 'code');
     if (sub === 'request-review') return requestReview(page, d);
+    if (sub === 'auto-optimize') { if (!d) die('usage: adsense auto-optimize <domain> on|off'); return autoOptimize(page, d, String(args.value || '').toLowerCase()); }
     if (sub === 'units') { const u = await units(page); for (const x of u) log(`  ${x.name.padEnd(32)} slot ${x.slot}  ${x.type}`); return u; }
     if (sub === 'create-unit') return createUnit(page, { name: args.name, type: args.type || 'display', out: args.out });
-    die('usage: adsense <sites|check|add-site|verify|request-review|units|create-unit> ... (gpc-cli help)');
+    die('usage: adsense <sites|check|add-site|verify|request-review|auto-optimize|units|create-unit> ... (gpc-cli help)');
   };
 };

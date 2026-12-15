@@ -28,6 +28,7 @@
 //   gpc-cli admob create-app --package com.x.y | --name "App" --unlisted ;  admob create-unit <pkg> --formats f[,f] [--name n]
 //                                      formats: banner interstitial rewarded rewarded-interstitial native app-open
 //   gpc-cli adsense sites | check <domain> | add-site <domain> | verify <domain> [--method code|meta|ads-txt] | request-review <domain>
+//   gpc-cli adsense auto-optimize <domain> on|off   Auto optimize (ad format experiments) per site
 //   gpc-cli adsense units | create-unit --name n [--type display|in-article|multiplex] [--out unit.html]
 //                                      AdSense for websites: sites, ownership check/verify, review, ad units + <ins> snippet
 //
@@ -565,7 +566,7 @@ async function main() {
     if (sub === 'check') { const r = await run(sub, { key: pkgs[0], method: METHOD }, {}); if (JSONOUT) console.log(JSON.stringify(r, null, 2)); process.exit(r.ok ? 0 : 1); }
     const { ctx, page } = await open();
     try {
-      const r = await run(sub, { key: pkgs[0], name: NAME, type: ATYPE, out: OUT, method: METHOD }, { page });
+      const r = await run(sub, { key: pkgs[0], value: pkgs[1], name: NAME, type: ATYPE, out: OUT, method: METHOD }, { page });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { const f = path.join(CONF_DIR, 'error-adsense.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
     finally { await ctx.close(); }

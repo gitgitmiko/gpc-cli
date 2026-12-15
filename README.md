@@ -37,7 +37,7 @@ nothing is stored in this folder. **Never commit that profile**: it holds your G
 ./run.sh ds-fix <pkg> [preset]    # Data safety from presets/<preset>.json
 ./run.sh listing help             # titles, descriptions, images, framed screenshots
 ./run.sh admob list | units <pkg> | setup <pkg> --formats banner,rewarded
-./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | units | create-unit --name n
+./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
 
 Extra options: `--headed` (show the browser), `--dry-run`, `--json`, `--refresh`.
