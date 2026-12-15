@@ -6,7 +6,9 @@
 //   adsense check <domain>                public checks without the browser: AdSense code on the homepage,
 //                                         ads.txt line, access for Googlebot / Mediapartners-Google
 //   adsense add-site <domain>             add a site to the account
-//   adsense verify <domain>               tick "I've placed the code" and press Verify (runs check first)
+//   adsense verify <domain> [--method code|meta|ads-txt]
+//                                         pick the verification method (default code), tick "I've placed the code"
+//                                         and press Verify (runs check first; meta = <meta name="google-adsense-account">)
 //   adsense request-review <domain>       send the site for review
 //   adsense units                         existing ad units (name, slot id, type)
 //   adsense create-unit --name n [--type display|in-article|multiplex] [--out file.html]
@@ -14,6 +16,7 @@
 const fs = require('fs');
 const https = require('https');
 
+const METHODS = { code: 'AdSense code snippet', meta: 'Meta tag', 'ads-txt': 'Ads.txt snippet' };
 const TYPES = { display: 'Display ads', 'in-article': 'In-article ads', multiplex: 'Multiplex ads' };
 
 module.exports = ({ log, die, DRY }) => {
@@ -99,16 +102,20 @@ module.exports = ({ log, die, DRY }) => {
       r.on('error', e => res({ code: 0, body: '', err: e.message })); r.on('timeout', () => r.destroy(new Error('timeout')));
     });
   }
-  async function check(domain, pub) {
+  async function check(domain, pub, method = 'code') {
     const id = (pub || PUB || '').replace(/^pub-/, '');
     const res = { domain, ok: true, items: [] };
     const add = (ok, what) => { res.items.push({ ok, what }); if (!ok) res.ok = false; log(`  ${ok ? '✓' : '✗'} ${what}`); };
     const UAS = { browser: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140 Safari/537.36', googlebot: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', adsense: 'Mediapartners-Google' };
     for (const [who, ua] of Object.entries(UAS)) {
       const r = await get(`https://${domain}/`, ua);
-      const tag = id ? r.body.includes(`ca-pub-${id}`) && /adsbygoogle\.js/.test(r.body) : /adsbygoogle\.js\?client=ca-pub-\d+/.test(r.body);
-      add(r.code === 200 && tag, `homepage for ${who}: HTTP ${r.code || r.err}${r.code === 200 ? (tag ? ', AdSense code present' : ', AdSense code MISSING') : ''}`);
-      if (who === 'browser' && r.csp) {
+      const meta = new RegExp(`<meta[^>]+name="google-adsense-account"[^>]+content="ca-pub-${id || '\\d+'}"`, 'i');
+      const tag = method === 'meta' ? meta.test(r.body) : id ? r.body.includes(`ca-pub-${id}`) && /adsbygoogle\.js/.test(r.body) : /adsbygoogle\.js\?client=ca-pub-\d+/.test(r.body);
+      const what = method === 'meta' ? 'AdSense meta tag' : 'AdSense code';
+      if (method !== 'ads-txt') add(r.code === 200 && tag, `homepage for ${who}: HTTP ${r.code || r.err}${r.code === 200 ? (tag ? `, ${what} present` : `, ${what} MISSING`) : ''}`);
+      else add(r.code === 200, `homepage for ${who}: HTTP ${r.code || r.err}`);
+      // the CSP must allow ad scripts only where the AdSense code itself runs
+      if (who === 'browser' && r.csp && method === 'code') {
         const sp = (r.csp.match(/script-src[^;]*/) || [''])[0];
         add(/googlesyndication\.com/.test(sp) || /\*/.test(sp) || !/script-src/.test(r.csp), 'CSP script-src allows pagead2.googlesyndication.com');
         if (/frame-src|default-src/.test(r.csp)) add(/doubleclick\.net|googlesyndication|\*/.test((r.csp.match(/frame-src[^;]*/) || r.csp.match(/default-src[^;]*/))[0]), 'CSP allows Google ad iframes (frame-src)');
@@ -121,15 +128,18 @@ module.exports = ({ log, die, DRY }) => {
   }
 
   // ---------------------------------------------------------------- verify / review
-  async function verify(page, domain) {
+  async function verify(page, domain, method = 'code') {
+    if (!METHODS[method]) die(`unknown --method ${method} (${Object.keys(METHODS).join(', ')})`);
     await go(page, 'home'); // resolves PUB for the check
-    const c = await check(domain, PUB);
+    const c = await check(domain, PUB, method);
     if (!c.ok) die(`fix the problems above before verifying ${domain}`);
     await sitePage(page, domain);
     const l = await lines(page);
     if (!l.includes('Verify site ownership') || l.includes('Review requested') || !l.includes('Verify')) { log(`  ${domain}: ownership already verified`); return { domain, verified: true }; }
-    if (DRY) { log(`  would verify ${domain}`); return null; }
-    const box = page.locator('material-checkbox, [role=checkbox]').filter({ hasText: /placed the code/ }).first();
+    if (DRY) { log(`  would verify ${domain} by ${METHODS[method]}`); return null; }
+    await page.getByText(METHODS[method], { exact: true }).first().click();
+    await page.waitForTimeout(1500);
+    const box = page.locator('material-checkbox, [role=checkbox]').filter({ hasText: /I.ve placed the/ }).first();
     if (await box.count() && (await box.getAttribute('aria-checked')) !== 'true') await box.click();
     await btn(page, /^\s*Verify\s*$/).first().click();
     const t = await waitText(page, /site is verified|couldn.t verify|could not verify|unable to verify/i, 90000);
@@ -200,10 +210,10 @@ module.exports = ({ log, die, DRY }) => {
       if (!s.length) log('  (no sites)');
       return s;
     }
-    if (sub === 'check') { if (!d) die('usage: adsense check <domain>'); return check(d, args.pub); }
+    if (sub === 'check') { if (!d) die('usage: adsense check <domain> [--method code|meta|ads-txt]'); return check(d, args.pub, args.method || 'code'); }
     if (!d && ['add-site', 'verify', 'request-review'].includes(sub)) die(`usage: adsense ${sub} <domain>`);
     if (sub === 'add-site') return addSite(page, d);
-    if (sub === 'verify') return verify(page, d);
+    if (sub === 'verify') return verify(page, d, args.method || 'code');
     if (sub === 'request-review') return requestReview(page, d);
     if (sub === 'units') { const u = await units(page); for (const x of u) log(`  ${x.name.padEnd(32)} slot ${x.slot}  ${x.type}`); return u; }
     if (sub === 'create-unit') return createUnit(page, { name: args.name, type: args.type || 'display', out: args.out });

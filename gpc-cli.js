@@ -27,7 +27,7 @@
 //                                      create the AdMob app (linked to Google Play, or --unlisted) if missing + ad units
 //   gpc-cli admob create-app --package com.x.y | --name "App" --unlisted ;  admob create-unit <pkg> --formats f[,f] [--name n]
 //                                      formats: banner interstitial rewarded rewarded-interstitial native app-open
-//   gpc-cli adsense sites | check <domain> | add-site <domain> | verify <domain> | request-review <domain>
+//   gpc-cli adsense sites | check <domain> | add-site <domain> | verify <domain> [--method code|meta|ads-txt] | request-review <domain>
 //   gpc-cli adsense units | create-unit --name n [--type display|in-article|multiplex] [--out unit.html]
 //                                      AdSense for websites: sites, ownership check/verify, review, ad units + <ins> snippet
 //
@@ -52,7 +52,7 @@ const flag = n => { const i = argv.indexOf(n); if (i < 0) return false; argv.spl
 const opt = n => { const i = argv.indexOf(n); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, 2); return v; };
 const DRY = flag('--dry-run'), HEADED = flag('--headed'), JSONOUT = flag('--json'), REFRESH = flag('--refresh'), ALL = flag('--all');
 const RESTART = flag('--restart-review');
-const devOpt = opt('--developer'), OUT = opt('--out'), FILE = opt('--file'), PRESET = opt('--preset'), NAME = opt('--name'), EMAIL = opt('--email'), PACKAGE = opt('--package'), LANG = opt('--lang'), ONLY = opt('--only'), TRACK = opt('--track'), COUNTRIES = opt('--countries'), TESTERS = opt('--testers'), AAB = opt('--aab'), MAPPING = opt('--mapping'), TRACKS = opt('--tracks'), RSTATUS = opt('--release-status'), VCODE = opt('--version-code'), FORMATS = opt('--formats'), NOTES = opt('--notes'), PREFIX = opt('--prefix'), ATYPE = opt('--type');
+const devOpt = opt('--developer'), OUT = opt('--out'), FILE = opt('--file'), PRESET = opt('--preset'), NAME = opt('--name'), EMAIL = opt('--email'), PACKAGE = opt('--package'), LANG = opt('--lang'), ONLY = opt('--only'), TRACK = opt('--track'), COUNTRIES = opt('--countries'), TESTERS = opt('--testers'), AAB = opt('--aab'), MAPPING = opt('--mapping'), TRACKS = opt('--tracks'), RSTATUS = opt('--release-status'), VCODE = opt('--version-code'), FORMATS = opt('--formats'), NOTES = opt('--notes'), PREFIX = opt('--prefix'), ATYPE = opt('--type'), METHOD = opt('--method');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -562,10 +562,10 @@ async function main() {
   if (cmd === 'adsense') {
     const sub = pkgs.shift();
     const run = require('./adsense')({ log, die, DRY });
-    if (sub === 'check') { const r = await run(sub, { key: pkgs[0] }, {}); if (JSONOUT) console.log(JSON.stringify(r, null, 2)); process.exit(r.ok ? 0 : 1); }
+    if (sub === 'check') { const r = await run(sub, { key: pkgs[0], method: METHOD }, {}); if (JSONOUT) console.log(JSON.stringify(r, null, 2)); process.exit(r.ok ? 0 : 1); }
     const { ctx, page } = await open();
     try {
-      const r = await run(sub, { key: pkgs[0], name: NAME, type: ATYPE, out: OUT }, { page });
+      const r = await run(sub, { key: pkgs[0], name: NAME, type: ATYPE, out: OUT, method: METHOD }, { page });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { const f = path.join(CONF_DIR, 'error-adsense.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
     finally { await ctx.close(); }
