@@ -31,6 +31,8 @@
 //   gpc-cli adsense auto-optimize <domain> on|off   Auto optimize (ad format experiments) per site
 //   gpc-cli adsense units | create-unit --name n [--type display|in-article|multiplex] [--out unit.html]
 //                                      AdSense for websites: sites, ownership check/verify, review, ad units + <ins> snippet
+//   gpc-cli search sites | inspect <url> | request-index <url> | sitemaps <domain|url> | sitemap-add <sitemap-url>
+//                                      Search Console: properties, URL inspection, Request indexing, sitemaps
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
 //          --developer <id> (default from config), --refresh (rebuild the package -> app id cache)
@@ -65,7 +67,7 @@ const log = (...a) => { if (!JSONOUT) console.log(...a); };
 const die = (m, code = 1) => { console.error('gpc-cli: ' + m); process.exit(code); };
 
 function usage() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 30).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 38).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 async function login() {
@@ -569,6 +571,16 @@ async function main() {
       const r = await run(sub, { key: pkgs[0], value: pkgs[1], name: NAME, type: ATYPE, out: OUT, method: METHOD }, { page });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { const f = path.join(CONF_DIR, 'error-adsense.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
+    finally { await ctx.close(); }
+    process.exit(0);
+  }
+  if (cmd === 'search') {
+    const sub = pkgs.shift();
+    const { ctx, page } = await open();
+    try {
+      const r = await require('./search')({ log, die, DRY })(sub, { key: pkgs[0] }, { page });
+      if (JSONOUT) console.log(JSON.stringify(r, null, 2));
+    } catch (e) { const f = path.join(CONF_DIR, 'error-search.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
     finally { await ctx.close(); }
     process.exit(0);
   }

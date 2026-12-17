@@ -2,7 +2,8 @@
 
 Headless automation for the parts of **Google Play Console**, **AdMob** and **AdSense** that the official
 Play Developer API does not cover: publishing ready changes, sending changes for review, managed publishing,
-App content declarations, Data safety, store listing graphics, creating apps, AdMob apps/ad units and AdSense sites/units.
+App content declarations, Data safety, store listing graphics, creating apps, AdMob apps/ad units, AdSense sites/units
+and Search Console (URL inspection, Request indexing, sitemaps).
 
 It drives a real Google Chrome with Playwright, using a Chrome profile you sign in to once by hand.
 For uploads and track assignment it works alongside the `gpc` CLI CLI / Play Developer API.
@@ -37,6 +38,7 @@ nothing is stored in this folder. **Never commit that profile**: it holds your G
 ./run.sh ds-fix <pkg> [preset]    # Data safety from presets/<preset>.json
 ./run.sh listing help             # titles, descriptions, images, framed screenshots
 ./run.sh admob list | units <pkg> | setup <pkg> --formats banner,rewarded
+./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
 

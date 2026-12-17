@@ -11,6 +11,7 @@
 #   ./run.sh create --name "App" --package com.x.y [--lang en-GB] [--game] [--paid] --accept-declarations [--dry-run]
 #   ./run.sh admob list | units <pkg> | setup <pkg> --formats banner,rewarded [--out admob.properties]
 #   ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | units | create-unit --name n [--type display]
+#   ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
 #   ./run.sh rollout <pkg> [--tracks alpha,beta,production]   confirm draft releases, then ./run.sh review <pkg>
 #   ./run.sh listing <cmd> <pkg> ...  app name, descriptions, graphics (./run.sh listing help)
 #   ./run.sh content <pkg> [--only a,b]  App content declarations from declarations/<pkg>.json (--status to check)
@@ -54,6 +55,12 @@ case "$cmd" in
   create)  exec "${CLI[@]}" create "$@" ;;
   admob)   exec "${CLI[@]}" admob "$@" ;;
   adsense) exec "${CLI[@]}" adsense "$@" ;;
+  search)  # Google rejects Request indexing from headless Chrome: run it headed, on a virtual display when there is none
+           if [ "${1:-}" = request-index ]; then
+             [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null && exec xvfb-run -a "${CLI[@]}" search "$@" --headed
+             exec "${CLI[@]}" search "$@" --headed
+           fi
+           exec "${CLI[@]}" search "$@" ;;
   rollout) exec "${CLI[@]}" rollout "$@" ;;
   content) p="$1"; shift; f="$DIR/declarations/$p.json"
            if [[ " $* " == *" --status "* ]]; then exec "${CLI[@]}" app-content "$p" "$@"; fi
@@ -83,6 +90,6 @@ case "$cmd" in
       *) echo "== finished with errors (exit $rc), screenshots in ~/.config/gpc-cli/" ;;
     esac
     exit $rc ;;
-  -h|--help|help) sed -n '2,22p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,23p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
   *) echo "unknown command: $cmd (see ./run.sh help)" >&2; exit 1 ;;
 esac
