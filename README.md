@@ -23,6 +23,7 @@ For uploads and track assignment it works alongside the `gpc` CLI CLI / Play Dev
 A normal Chrome window opens. Sign in to the Google account that owns the Play developer account
 (type the password yourself). The session is stored in `~/.config/gpc-cli/chrome-profile/` on your machine;
 nothing is stored in this folder. **Never commit that profile**: it holds your Google session cookies.
+For the `meta` commands, run `./run.sh login facebook` once as well (same profile, Facebook session).
 
 ## Common commands
 
@@ -39,6 +40,7 @@ nothing is stored in this folder. **Never commit that profile**: it holds your G
 ./run.sh listing help             # titles, descriptions, images, framed screenshots
 ./run.sh admob list | units <pkg> | setup <pkg> --formats banner,rewarded
 ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
+./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u --deletion-url u --category c --icon f.png] | android <app-id> --package p [--key-hash SHA-1] | live <app-id> on|off
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
 

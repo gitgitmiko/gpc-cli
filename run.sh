@@ -2,7 +2,7 @@
 # Run gpc-cli (headless Play Console publishing).
 #
 #   ./run.sh                     status of all apps, then publish every app whose changes are ready
-#   ./run.sh login               sign in once (opens a normal Chrome window)
+#   ./run.sh login [facebook]    sign in once (opens a normal Chrome window); facebook = Meta for Developers
 #   ./run.sh status [pkg...]     status only
 #   ./run.sh publish [pkg...]    publish ready changes (all apps when no package is given)
 #   ./run.sh review [pkg...]     send unsent changes for review (all apps when no package is given)
@@ -12,6 +12,7 @@
 #   ./run.sh admob list | units <pkg> | setup <pkg> --formats banner,rewarded [--out admob.properties]
 #   ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | units | create-unit --name n [--type display]
 #   ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
+#   ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u ...] | android <app-id> --package p | live <app-id> on|off
 #   ./run.sh rollout <pkg> [--tracks alpha,beta,production]   confirm draft releases, then ./run.sh review <pkg>
 #   ./run.sh listing <cmd> <pkg> ...  app name, descriptions, graphics (./run.sh listing help)
 #   ./run.sh content <pkg> [--only a,b]  App content declarations from declarations/<pkg>.json (--status to check)
@@ -44,7 +45,7 @@ has_pkg() { for a in "$@"; do [[ "$a" != --* ]] && return 0; done; return 1; }
 scope() { if has_pkg "$@"; then echo "$@"; else echo --all "$@"; fi; }
 
 case "$cmd" in
-  login)   exec "${CLI[@]}" login ;;
+  login)   exec "${CLI[@]}" login "$@" ;;
   status)  exec "${CLI[@]}" status "$@" ;;
   publish) exec "${CLI[@]}" publish $(scope "$@") ;;
   review)  exec "${CLI[@]}" send-review $(scope "$@") ;;
@@ -61,6 +62,7 @@ case "$cmd" in
              exec "${CLI[@]}" search "$@" --headed
            fi
            exec "${CLI[@]}" search "$@" ;;
+  meta)    exec "${CLI[@]}" meta "$@" ;;
   rollout) exec "${CLI[@]}" rollout "$@" ;;
   content) p="$1"; shift; f="$DIR/declarations/$p.json"
            if [[ " $* " == *" --status "* ]]; then exec "${CLI[@]}" app-content "$p" "$@"; fi
@@ -90,6 +92,6 @@ case "$cmd" in
       *) echo "== finished with errors (exit $rc), screenshots in ~/.config/gpc-cli/" ;;
     esac
     exit $rc ;;
-  -h|--help|help) sed -n '2,23p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,24p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
   *) echo "unknown command: $cmd (see ./run.sh help)" >&2; exit 1 ;;
 esac
