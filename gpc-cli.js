@@ -36,7 +36,7 @@
 //   gpc-cli meta apps | create --name "App" [--use-case "text"] [--business "name"] | basic <app-id> [--privacy-url u]
 //                [--terms-url u] [--deletion-url u] [--category c] [--icon f.png] | android <app-id> --package p [--class c]
 //                [--key-hash h|SHA-1] | live <app-id> on|off      Meta for Developers (sign in: gpc-cli login facebook)
-//   gpc-cli fb token --app <app-id> --headed | pages | reels --page <id|name> [--from dir] [--min-views 2000] [--max 1]
+//   gpc-cli fb token --app <app-id> --headed | pages | reels|stats|recaption --page <id|name> [--from dir] [--min-views 2000] [--max 1]
 //                                      Facebook Page Reels from the whatif-automation Shorts (Graph API)
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,

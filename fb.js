@@ -9,8 +9,30 @@
 //                                      post the most viewed Shorts not posted yet as Reels (title + description as
 //                                      caption); final.mp4 from runs/<run>/, else downloaded from YouTube (own channel)
 //                                      posted videos are kept in ~/.config/gpc-cli/fb-reels.json
+//   fb stats --page <id|name>          plays, replays, average watch time, reactions, comments, shares per Reel
+//   fb recaption --page <id|name> [--dry-run]   rewrite captions of Reels already posted in the current format
 
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
+
+// Facebook caption from the YouTube title/description: hook, one or two sentences of answer, a comment question,
+// the AI disclosure with the source sites, local hashtags. No #shorts, no link list (both read as a YouTube copy).
+function fbCaption(title, description = '') {
+  const t = String(title || '').replace(/\s*#shorts\b/gi, '').trim();
+  const paras = String(description).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+  const sentences = (paras[0] || '').split(/(?<=[.!?])\s+(?=[A-Z"“])/);
+  let answer = sentences[0] || '';
+  for (const x of sentences.slice(1)) { if ((answer + ' ' + x).length > 220) break; answer += ' ' + x; }
+  const urls = (description.split(/Sumber:/i)[1] || '').match(/https?:\/\/[^\s)]+/g) || [];
+  const site = u => { const h = new URL(u).hostname.split('.'); return h.slice(/^(co|go|ac|or)$/.test(h[h.length - 2]) ? -3 : -2).join('.'); };
+  const sites = [...new Set(urls.map(site))].slice(0, 3);
+  return [
+    t,
+    answer,
+    'Punya pertanyaan "andai kereta…" lain? Tulis di komentar 👇',
+    `Animasi & narasi dibuat dengan bantuan AI${sites.length ? ', fakta dicek dari ' + sites.join(', ') : ''}.`,
+    '#kereta #keretaapi #faktakereta #andaikereta',
+  ].filter(Boolean).join('\n\n');
+}
 
 module.exports = ({ log, die, DRY, HEADED, CONF_DIR }) => {
   const G = 'https://graph.facebook.com/v24.0';
@@ -130,7 +152,7 @@ module.exports = ({ log, die, DRY, HEADED, CONF_DIR }) => {
     log(`  ${list.length} Shorts over ${a.minViews || 2000} views not posted to ${p.name} yet`);
     const done = [];
     for (const v of list.slice(0, max)) {
-      const caption = [v.meta.title || v.title, v.meta.description].filter(Boolean).join('\n\n');
+      const caption = fbCaption(v.meta.title || v.title, v.meta.description);
       log(`  ▸ ${v.video} · ${v.views} views · ${v.title}`);
       if (DRY) continue;
       const file = videoFile(from, v);
@@ -142,10 +164,50 @@ module.exports = ({ log, die, DRY, HEADED, CONF_DIR }) => {
     return done;
   }
 
+  // plays and watch time per posted Reel, most played first
+  async function stats(a) {
+    const p = pageFor(a.page), posted = read(POSTED, {});
+    const rows = [];
+    for (const [yt, r] of Object.entries(posted).filter(([, r]) => r.page === p.id)) {
+      const ins = await graph('GET', `/${r.fb_video}/video_insights`, {}, p.token).catch(e => ({ data: [], error: e.message }));
+      const m = Object.fromEntries((ins.data || []).map(x => [x.name, x.values && x.values[0] && x.values[0].value]));
+      const social = m.post_video_social_actions || {}, reacts = m.post_video_likes_by_reaction_type || {};
+      rows.push({ youtube: yt, fb_video: r.fb_video, posted: r.at.slice(0, 10), plays: m.fb_reels_total_plays || 0, replays: m.fb_reels_replay_count || 0,
+        avgWatchS: Math.round((m.post_video_avg_time_watched || 0) / 100) / 10, reactions: Object.values(reacts).reduce((x, y) => x + y, 0),
+        comments: social.COMMENT || 0, shares: social.SHARE || 0, followers: m.post_video_followers || 0, ytViews: r.views, error: ins.error });
+    }
+    rows.sort((x, y) => y.plays - x.plays);
+    log('  plays  replay  avg-s  react  cmt  share  +fol  posted      youtube (yt views)');
+    for (const r of rows) log(`  ${String(r.plays).padStart(5)}  ${String(r.replays).padStart(6)}  ${String(r.avgWatchS).padStart(5)}  ${String(r.reactions).padStart(5)}  ${String(r.comments).padStart(3)}  ${String(r.shares).padStart(5)}  ${String(r.followers).padStart(4)}  ${r.posted}  ${r.youtube} (${r.ytViews})${r.error ? '  ! ' + r.error : ''}`);
+    if (!rows.length) log('  (nothing posted yet)');
+    return rows;
+  }
+
+  // rewrite the captions of Reels already posted with the current caption format
+  async function recaption(a) {
+    const p = pageFor(a.page), posted = read(POSTED, {});
+    const from = path.resolve(a.from || path.join(__dirname, '..', 'whatif-automation'));
+    const vids = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(from, 'data', 'analytics', 'videos.json'), 'utf8')).videos.map(v => [v.video, v]));
+    const meta = runMeta(from), done = [];
+    for (const [yt, r] of Object.entries(posted).filter(([, r]) => r.page === p.id)) {
+      const v = vids[yt] || {}, m = meta[v.run] || {};
+      const caption = fbCaption(m.title || v.title, m.description);
+      log(`  ▸ ${r.fb_video} · ${caption.split('\n')[0]}`);
+      if (DRY) { log(caption.replace(/^/gm, '    ')); continue; }
+      await graph('POST', `/${r.fb_video}`, { description: caption }, p.token);
+      done.push(r.fb_video);
+    }
+    log(DRY ? '  (dry run)' : `  ✓ ${done.length} caption(s) updated`);
+    return done;
+  }
+
   return async (sub, a, { page }) => {
     if (sub === 'token') return token(page, a.app);
     if (sub === 'pages') { const s = read(PAGES, {}); for (const [i, p] of Object.entries(s)) log(`  ${i}  ${p.name}  (token from ${p.at.slice(0, 10)})`); return Object.keys(s); }
     if (sub === 'reels') return reels(a);
-    die('usage: fb <token|pages|reels> ... (gpc-cli help)');
+    if (sub === 'stats') return stats(a);
+    if (sub === 'recaption') return recaption(a);
+    die('usage: fb <token|pages|reels|stats|recaption> ... (gpc-cli help)');
   };
 };
+module.exports.fbCaption = fbCaption;
