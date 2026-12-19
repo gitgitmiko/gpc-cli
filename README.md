@@ -41,10 +41,18 @@ For the `meta` commands, run `./run.sh login facebook` once as well (same profil
 ./run.sh admob list | units <pkg> | setup <pkg> --formats banner,rewarded
 ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
 ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u --deletion-url u --category c --icon f.png] | android <app-id> --package p [--key-hash SHA-1] | live <app-id> on|off
+./run.sh fb token --app <app-id> --headed | pages | reels --page <id|name> [--max 1] [--min-views 2000]   # Facebook Page Reels from whatif Shorts
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
 
 Extra options: `--headed` (show the browser), `--dry-run`, `--json`, `--refresh`.
+
+## Facebook Page Reels
+
+`fb reels` posts the most viewed whatif-automation Shorts (`../whatif-automation/data/analytics/videos.json`, over
+`--min-views`) that are not posted yet, as Reels through the Graph API. The video comes from `runs/<run>/final.mp4`,
+or is downloaded from YouTube with yt-dlp (needs ffmpeg on PATH). Page tokens live in `~/.config/gpc-cli/fb-pages.json`
+(mode 600), the posted list in `~/.config/gpc-cli/fb-reels.json`.
 
 ## Per-app data (kept local, git-ignored)
 

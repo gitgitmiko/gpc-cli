@@ -36,6 +36,8 @@
 //   gpc-cli meta apps | create --name "App" [--use-case "text"] [--business "name"] | basic <app-id> [--privacy-url u]
 //                [--terms-url u] [--deletion-url u] [--category c] [--icon f.png] | android <app-id> --package p [--class c]
 //                [--key-hash h|SHA-1] | live <app-id> on|off      Meta for Developers (sign in: gpc-cli login facebook)
+//   gpc-cli fb token --app <app-id> --headed | pages | reels --page <id|name> [--from dir] [--min-views 2000] [--max 1]
+//                                      Facebook Page Reels from the whatif-automation Shorts (Graph API)
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
 //          --developer <id> (default from config), --refresh (rebuild the package -> app id cache)
@@ -60,6 +62,7 @@ const DRY = flag('--dry-run'), HEADED = flag('--headed'), JSONOUT = flag('--json
 const RESTART = flag('--restart-review');
 const devOpt = opt('--developer'), OUT = opt('--out'), FILE = opt('--file'), PRESET = opt('--preset'), NAME = opt('--name'), EMAIL = opt('--email'), PACKAGE = opt('--package'), LANG = opt('--lang'), ONLY = opt('--only'), TRACK = opt('--track'), COUNTRIES = opt('--countries'), TESTERS = opt('--testers'), AAB = opt('--aab'), MAPPING = opt('--mapping'), TRACKS = opt('--tracks'), RSTATUS = opt('--release-status'), VCODE = opt('--version-code'), FORMATS = opt('--formats'), NOTES = opt('--notes'), PREFIX = opt('--prefix'), ATYPE = opt('--type'), METHOD = opt('--method');
 const CLASS = opt('--class'), KEYHASH = opt('--key-hash'), PRIVACY = opt('--privacy-url'), TERMS = opt('--terms-url'), DELETION = opt('--deletion-url'), CATEGORY = opt('--category'), ICON = opt('--icon'), USECASE = opt('--use-case'), BUSINESS = opt('--business');
+const FBAPP = opt('--app'), FBPAGE = opt('--page'), FROM = opt('--from'), MINVIEWS = opt('--min-views'), MAX = opt('--max');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -71,7 +74,7 @@ const log = (...a) => { if (!JSONOUT) console.log(...a); };
 const die = (m, code = 1) => { console.error('gpc-cli: ' + m); process.exit(code); };
 
 function usage() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 41).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 43).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 async function login(site) {
@@ -601,11 +604,25 @@ async function main() {
     finally { await ctx.close(); }
     process.exit(0);
   }
+  if (cmd === 'fb') {
+    const sub = pkgs.shift();
+    const run = require('./fb')({ log, die, DRY, HEADED, CONF_DIR });
+    const a = { app: FBAPP, page: FBPAGE, from: FROM, minViews: MINVIEWS, max: MAX };
+    const b = sub === 'token' ? await open() : {};
+    try {
+      const r = await run(sub, a, { page: b.page });
+      if (JSONOUT) console.log(JSON.stringify(r, null, 2));
+    } catch (e) {
+      if (b.page) { const f = path.join(CONF_DIR, 'error-fb.png'); await b.page.screenshot({ path: f, fullPage: true }).catch(() => {}); }
+      die(e.message.split('\n')[0], 2);
+    } finally { if (b.ctx) await b.ctx.close(); }
+    process.exit(0);
+  }
   if (cmd === 'meta') {
     const sub = pkgs.shift();
     const { ctx, page } = await open();
     try {
-      const r = await require('./meta')({ log, die, DRY })(sub, { key: pkgs[0], value: pkgs[1], name: NAME, email: EMAIL, useCase: USECASE, business: BUSINESS, privacyUrl: PRIVACY, termsUrl: TERMS, deletionUrl: DELETION, category: CATEGORY, icon: ICON, package: PACKAGE, className: CLASS, keyHash: KEYHASH }, { page });
+      const r = await require('./meta')({ log, die, DRY, HEADED })(sub, { key: pkgs[0], value: pkgs[1], name: NAME, email: EMAIL, useCase: USECASE, business: BUSINESS, privacyUrl: PRIVACY, termsUrl: TERMS, deletionUrl: DELETION, category: CATEGORY, icon: ICON, package: PACKAGE, className: CLASS, keyHash: KEYHASH }, { page });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { const f = path.join(CONF_DIR, 'error-meta.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
     finally { await ctx.close(); }

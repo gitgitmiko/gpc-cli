@@ -13,7 +13,7 @@
 //   meta live <app-id> on|off          Live / Development: header switch on older apps, Publish / Unpublish on use-case apps
 //                                      (Live needs a reachable privacy policy URL, deletion URL, category, icon)
 
-module.exports = ({ log, die, DRY }) => {
+module.exports = ({ log, die, DRY, HEADED }) => {
   const DEV = 'https://developers.facebook.com';
   const txt = async page => (await page.evaluate(() => document.body.innerText)).replace(/\u200b/g, '');
   const lines = async page => (await txt(page)).split('\n').map(s => s.trim()).filter(Boolean);
@@ -62,7 +62,12 @@ module.exports = ({ log, die, DRY }) => {
     if (!/Create app/.test(summary)) throw new Error('did not reach the Overview step');
     if (DRY) { log(`  would create "${a.name}" · ${useCase} · ${a.business || 'no business portfolio'}`); return null; }
     await page.getByRole('button', { name: 'Create app', exact: true }).click();
-    await page.waitForURL(/\/apps\/\d+\//, { timeout: 90000 }).catch(() => {});
+    await page.waitForURL(/\/apps\/\d+\//, { timeout: 30000 }).catch(() => {});
+    // Facebook sometimes asks for the account password first: in a visible browser, wait for the person to type it
+    if (HEADED && /re-enter your password/i.test(await txt(page))) {
+      log('  Facebook asks for your password: type it in the browser window (waiting up to 5 minutes)');
+      await page.waitForURL(/\/apps\/\d+\//, { timeout: 300000 }).catch(() => {});
+    }
     const m = page.url().match(/\/apps\/(\d+)\//);
     if (!m) {
       const t = await txt(page);

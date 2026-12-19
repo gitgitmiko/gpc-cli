@@ -13,6 +13,7 @@
 #   ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | units | create-unit --name n [--type display]
 #   ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
 #   ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u ...] | android <app-id> --package p | live <app-id> on|off
+#   ./run.sh fb token --app <id> --headed | pages | reels --page <id|name> [--max 1]   Page Reels from whatif Shorts
 #   ./run.sh rollout <pkg> [--tracks alpha,beta,production]   confirm draft releases, then ./run.sh review <pkg>
 #   ./run.sh listing <cmd> <pkg> ...  app name, descriptions, graphics (./run.sh listing help)
 #   ./run.sh content <pkg> [--only a,b]  App content declarations from declarations/<pkg>.json (--status to check)
@@ -62,6 +63,7 @@ case "$cmd" in
              exec "${CLI[@]}" search "$@" --headed
            fi
            exec "${CLI[@]}" search "$@" ;;
+  fb)      exec "${CLI[@]}" fb "$@" ;;
   meta)    exec "${CLI[@]}" meta "$@" ;;
   rollout) exec "${CLI[@]}" rollout "$@" ;;
   content) p="$1"; shift; f="$DIR/declarations/$p.json"
@@ -92,6 +94,6 @@ case "$cmd" in
       *) echo "== finished with errors (exit $rc), screenshots in ~/.config/gpc-cli/" ;;
     esac
     exit $rc ;;
-  -h|--help|help) sed -n '2,24p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,25p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
   *) echo "unknown command: $cmd (see ./run.sh help)" >&2; exit 1 ;;
 esac
