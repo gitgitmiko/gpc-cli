@@ -10,6 +10,7 @@
 //   aistudio restore <uid> --project p        undo a delete
 //   aistudio restrict <uid> --project p --services s1,s2   allow only these APIs (e.g. generativelanguage.googleapis.com)
 //   aistudio key-string <uid> --project p     print the key itself
+//   aistudio usage [--project p] [--days 30]  Gemini tokens per model (input + output) for projects with billing on
 // Changes support --dry-run. Key values are never printed except by create and key-string.
 
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
@@ -104,6 +105,44 @@ module.exports = ({ log, die, DRY }) => {
     return rows.sort((x, y) => x.project.localeCompare(y.project) || x.name.localeCompare(y.name));
   }
 
+  // Gemini tokens per model over N days, from Cloud Monitoring: output tokens have their own metric, input tokens are
+  // only counted by the per-tier quota metrics (.../quota/<..>_input_token_count/usage), so those are summed.
+  async function tokens(project, days) {
+    const end = new Date(), start = new Date(end - days * 86400e3);
+    const series = async (type) => {
+      const q = new URLSearchParams({
+        filter: `metric.type="${type}"`, 'interval.startTime': start.toISOString(), 'interval.endTime': end.toISOString(),
+        'aggregation.alignmentPeriod': `${days * 86400}s`, 'aggregation.perSeriesAligner': 'ALIGN_SUM',
+        'aggregation.crossSeriesReducer': 'REDUCE_SUM', 'aggregation.groupByFields': 'metric.labels.model',
+      });
+      const d = await api('GET', `https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${q}`).catch(e => (/Cannot find metric/.test(e.message) ? {} : Promise.reject(e)));
+      return (d.timeSeries || []).map(t => [t.metric.labels.model || '(unknown)', (t.points || []).reduce((n, p) => n + Number(p.value.int64Value || 0), 0)]);
+    };
+    const q = new URLSearchParams({ filter: 'metric.type = starts_with("generativelanguage.googleapis.com/quota/")', pageSize: '1000' });
+    const types = ((await api('GET', `https://monitoring.googleapis.com/v3/projects/${project}/metricDescriptors?${q}`)).metricDescriptors || [])
+      .map(m => m.type).filter(t => /input_token_count\/usage$/.test(t));
+    const models = {};
+    const add = (model, key, n) => { const m = models[model] = models[model] || { model, input: 0, output: 0 }; m[key] += n; };
+    for (const [model, n] of await series('generativelanguage.googleapis.com/generate_content_usage_output_token_count')) add(model, 'output', n);
+    for (const list of await Promise.all(types.map(series))) for (const [model, n] of list) add(model, 'input', n);
+    return Object.values(models).sort((a, b) => (b.input + b.output) - (a.input + a.output));
+  }
+
+  async function usageReport(a) {
+    const days = Math.min(42, Math.max(1, Number(a.days || 30))); // Monitoring keeps these metrics about six weeks
+    const all = await projects();
+    const list = a.project ? all.filter(p => p.id === a.project) : all.filter(p => p.billing);
+    if (a.project && !list.length) die(`no project ${a.project} (see: aistudio projects)`);
+    const bill = await Promise.all(list.map(p => api('GET', `https://cloudbilling.googleapis.com/v1/projects/${p.id}/billingInfo`).catch(() => ({}))));
+    return Promise.all(list.map(async (p, i) => {
+      const account = (bill[i].billingAccountName || '').replace('billingAccounts/', '');
+      const out = { project: p.id, name: p.name, billing: p.billing, gemini: p.gemini, days,
+        reportUrl: account ? `https://console.cloud.google.com/billing/${account}/reports;projects=${p.id}` : null };
+      if (!p.gemini) return { ...out, models: [] };
+      try { return { ...out, models: await tokens(p.id, days) }; } catch (e) { return { ...out, models: [], error: e.message }; }
+    }));
+  }
+
   async function create(a) {
     const project = projectArg(a), name = a.name;
     if (!name || name.length > 63 || /[\n\r]/.test(name)) die('usage: aistudio create --project <id> --name "Key name" (max 63 characters)');
@@ -171,11 +210,22 @@ module.exports = ({ log, die, DRY }) => {
       }
       return r;
     }
+    if (sub === 'usage') {
+      const r = await usageReport(a);
+      for (const p of r) {
+        log(`■ ${p.name} (${p.project}) · ${p.days} hari${p.billing ? '' : ' · billing off'}${p.reportUrl ? '\n  biaya: ' + p.reportUrl : ''}`);
+        if (!p.gemini) { log('  Gemini API tidak aktif'); continue; }
+        if (p.error) { log('  ! ' + p.error); continue; }
+        if (!p.models.length) log('  belum ada pemakaian Gemini');
+        for (const m of p.models) log(`  ${m.model.padEnd(28)} input ${String(m.input.toLocaleString('id-ID')).padStart(12)}  output ${String(m.output.toLocaleString('id-ID')).padStart(12)} token`);
+      }
+      return r;
+    }
     if (sub === 'create') return create(a);
     if (sub === 'delete') return del(a);
     if (sub === 'restore') return restore(a);
     if (sub === 'restrict') return restrict(a);
     if (sub === 'key-string') return keyString(a);
-    die('usage: aistudio <projects|keys|create|delete|restore|restrict|key-string> ... (gpc-cli help)');
+    die('usage: aistudio <projects|keys|usage|create|delete|restore|restrict|key-string> ... (gpc-cli help)');
   };
 };

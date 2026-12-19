@@ -38,7 +38,7 @@
 //                [--key-hash h|SHA-1] | live <app-id> on|off      Meta for Developers (sign in: gpc-cli login facebook)
 //   gpc-cli fb token --app <app-id> --headed | pages | reels|stats|recaption --page <id|name> [--from dir] [--min-views 2000] [--max 1]
 //                                      Facebook Page Reels from the whatif-automation Shorts (Graph API)
-//   gpc-cli aistudio projects | keys [--project p] | create --project p --name n | delete|restore|key-string <uid> --project p
+//   gpc-cli aistudio projects | keys [--project p] | usage [--days 30] | create --project p --name n | delete|restore|key-string <uid> --project p
 //                | restrict <uid> --project p --services a,b      Gemini / AI Studio API keys (Google Cloud APIs, gcloud login)
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
@@ -65,7 +65,7 @@ const RESTART = flag('--restart-review');
 const devOpt = opt('--developer'), OUT = opt('--out'), FILE = opt('--file'), PRESET = opt('--preset'), NAME = opt('--name'), EMAIL = opt('--email'), PACKAGE = opt('--package'), LANG = opt('--lang'), ONLY = opt('--only'), TRACK = opt('--track'), COUNTRIES = opt('--countries'), TESTERS = opt('--testers'), AAB = opt('--aab'), MAPPING = opt('--mapping'), TRACKS = opt('--tracks'), RSTATUS = opt('--release-status'), VCODE = opt('--version-code'), FORMATS = opt('--formats'), NOTES = opt('--notes'), PREFIX = opt('--prefix'), ATYPE = opt('--type'), METHOD = opt('--method');
 const CLASS = opt('--class'), KEYHASH = opt('--key-hash'), PRIVACY = opt('--privacy-url'), TERMS = opt('--terms-url'), DELETION = opt('--deletion-url'), CATEGORY = opt('--category'), ICON = opt('--icon'), USECASE = opt('--use-case'), BUSINESS = opt('--business');
 const FBAPP = opt('--app'), FBPAGE = opt('--page'), FROM = opt('--from'), MINVIEWS = opt('--min-views'), MAX = opt('--max');
-const GPROJECT = opt('--project'), GSERVICES = opt('--services');
+const GPROJECT = opt('--project'), GSERVICES = opt('--services'), GDAYS = opt('--days');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -614,7 +614,7 @@ async function main() {
   if (cmd === 'aistudio') {
     const sub = pkgs.shift();
     try {
-      const r = await require('./aistudio')({ log, die, DRY })(sub, { key: pkgs[0], project: GPROJECT, name: NAME, services: GSERVICES });
+      const r = await require('./aistudio')({ log, die, DRY })(sub, { key: pkgs[0], project: GPROJECT, name: NAME, services: GSERVICES, days: GDAYS });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { die(e.message.split('\n')[0], 2); }
     process.exit(0);
