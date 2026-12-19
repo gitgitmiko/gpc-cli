@@ -154,7 +154,7 @@ module.exports = ({ log, die, DRY, HEADED, CONF_DIR }) => {
     for (const v of list.slice(0, max)) {
       const caption = fbCaption(v.meta.title || v.title, v.meta.description);
       log(`  ▸ ${v.video} · ${v.views} views · ${v.title}`);
-      if (DRY) continue;
+      if (DRY) { done.push({ youtube: v.video, title: v.title, views: v.views, queued: true }); continue; }
       const file = videoFile(from, v);
       const id = await postReel(p, file, caption);
       const posted = read(POSTED, {}); posted[v.video] = { page: p.id, fb_video: id, at: new Date().toISOString(), views: v.views }; write(POSTED, posted);
@@ -167,12 +167,15 @@ module.exports = ({ log, die, DRY, HEADED, CONF_DIR }) => {
   // plays and watch time per posted Reel, most played first
   async function stats(a) {
     const p = pageFor(a.page), posted = read(POSTED, {});
+    const from = path.resolve(a.from || path.join(__dirname, '..', 'whatif-automation'));
+    const vf = path.join(from, 'data', 'analytics', 'videos.json');
+    const titles = fs.existsSync(vf) ? Object.fromEntries(JSON.parse(fs.readFileSync(vf, 'utf8')).videos.map(v => [v.video, v.title])) : {};
     const rows = [];
     for (const [yt, r] of Object.entries(posted).filter(([, r]) => r.page === p.id)) {
       const ins = await graph('GET', `/${r.fb_video}/video_insights`, {}, p.token).catch(e => ({ data: [], error: e.message }));
       const m = Object.fromEntries((ins.data || []).map(x => [x.name, x.values && x.values[0] && x.values[0].value]));
       const social = m.post_video_social_actions || {}, reacts = m.post_video_likes_by_reaction_type || {};
-      rows.push({ youtube: yt, fb_video: r.fb_video, posted: r.at.slice(0, 10), plays: m.fb_reels_total_plays || 0, replays: m.fb_reels_replay_count || 0,
+      rows.push({ youtube: yt, fb_video: r.fb_video, title: (titles[yt] || '').replace(/\s*#shorts\b/gi, ''), url: `https://www.facebook.com/reel/${r.fb_video}/`, at: r.at, posted: r.at.slice(0, 10), plays: m.fb_reels_total_plays || 0, replays: m.fb_reels_replay_count || 0,
         avgWatchS: Math.round((m.post_video_avg_time_watched || 0) / 100) / 10, reactions: Object.values(reacts).reduce((x, y) => x + y, 0),
         comments: social.COMMENT || 0, shares: social.SHARE || 0, followers: m.post_video_followers || 0, ytViews: r.views, error: ins.error });
     }
