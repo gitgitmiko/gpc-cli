@@ -515,7 +515,8 @@ async function main() {
       if (!app) die(pkgs[0] + ' not found in Play Console (try --refresh)');
       const base = `${BASE}/${dev}/app/${app.id}`;
       await goto(page, base + '/app-dashboard');
-      await page.waitForFunction(() => /complete|Set up your app|Publish your app/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
+      // released apps show no setup checklist, only the overview cards
+      await page.waitForFunction(() => /complete|Set up your app|Publish your app|Latest production release|Publishing overview/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
       await page.waitForTimeout(3000);
       for (let i = 0; i < 8; i++) { const v = page.getByText(/^\s*View tasks\s*$/).first(); if (!(await v.count())) break; await v.click().catch(() => {}); await page.waitForTimeout(700); }
       const lines = clean(await mainText(page));
@@ -525,7 +526,8 @@ async function main() {
       const heads = ['Set up your app', 'Release your app early for internal testing without review', 'Test your app with a larger group of testers that you control', 'Let anyone sign up to test your app on Google Play', 'Create and publish a release'];
       const label = { 'Set up your app': 'App setup', 'Release your app early for internal testing without review': 'Internal testing', 'Test your app with a larger group of testers that you control': 'Closed testing', 'Let anyone sign up to test your app on Google Play': 'Open testing', 'Create and publish a release': 'Production' };
       log(`■ ${app.name} (${pkgs[0]}) setup`);
-      if (!lines.includes('Set up your app')) log('  App setup: ✓ done (app content, store listing, store settings)');
+      const out = { pkg: pkgs[0], name: app.name, sections: [] };
+      if (!lines.includes('Set up your app')) { log('  App setup: ✓ done (app content, store listing, store settings)'); out.sections.push({ name: 'App setup', progress: 'done', done: [], todo: [] }); }
       for (const hd of heads) {
         const i = lines.indexOf(hd); if (i < 0) continue;
         const rest = lines.slice(i + 1);
@@ -537,7 +539,9 @@ async function main() {
         log(`  ${label[hd]}: ${prog}`);
         if (done.length) log('    done: ' + done.join(' · '));
         if (todo.length) log((done.length ? '    to do: ' : '    tasks: ') + todo.join(' · '));
+        out.sections.push({ name: label[hd], progress: prog, done, todo });
       }
+      if (JSONOUT) console.log(JSON.stringify(out, null, 2));
     } finally { await ctx.close(); }
     process.exit(0);
   }
