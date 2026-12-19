@@ -42,6 +42,7 @@ For the `meta` commands, run `./run.sh login facebook` once as well (same profil
 ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
 ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u --deletion-url u --category c --icon f.png] | android <app-id> --package p [--key-hash SHA-1] | live <app-id> on|off
 ./run.sh fb token --app <app-id> --headed | pages | reels --page <id|name> [--max 1] [--min-views 2000] | stats --page p | recaption --page p   # Facebook Page Reels
+./run.sh threads me | post --text t [--image u,u] [--first-reply t] | schedule --at "Y-M-D H:M" ... | queue | posts | replies <id> | reply <id> --text t
 ./run.sh aistudio projects | keys [--project p] | usage [--days 30] | create --project p --name n | delete|restore|key-string <uid> --project p | restrict <uid> --project p --services a,b
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
@@ -54,6 +55,16 @@ Extra options: `--headed` (show the browser), `--dry-run`, `--json`, `--refresh`
 `--min-views`) that are not posted yet, as Reels through the Graph API. The video comes from `runs/<run>/final.mp4`,
 or is downloaded from YouTube with yt-dlp (needs ffmpeg on PATH). Page tokens live in `~/.config/gpc-cli/fb-pages.json`
 (mode 600), the posted list in `~/.config/gpc-cli/fb-reels.json`.
+
+## Threads
+
+`threads` posts to Threads through the official Threads API (Meta app "gitgitmiko Threads", use case "Access the Threads
+API"). Credentials: `~/.config/gpc-cli/threads-app.json` (Threads app id, secret, redirect URI) and the account token in
+`~/.config/gpc-cli/threads.json` (60 days, renewed daily by cron), both mode 600. Connect from the dashboard (Sosmed →
+Threads → Hubungkan Threads; the OAuth callback is `https://dashboard.gitgitmiko.my.id/agen/api/threads/callback`) or with
+`threads auth-url` + `threads auth --code`. While the app is in Development only Threads Testers can connect. Scheduled
+posts live in `~/.config/gpc-cli/threads-queue.json`; cron runs `threads run-due` every 5 minutes. Images must be public
+JPEG/PNG URLs.
 
 ## Gemini / AI Studio API keys
 

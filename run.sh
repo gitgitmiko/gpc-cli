@@ -15,6 +15,7 @@
 #   ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u ...] | android <app-id> --package p | live <app-id> on|off
 #   ./run.sh fb token --app <id> --headed | pages | reels|stats|recaption --page <id|name> [--max 1]   Page Reels
 #   ./run.sh aistudio projects | keys | create --project p --name n | delete <uid> --project p   Gemini API keys
+#   ./run.sh threads me | post --text t [--image u] [--link u] | schedule --at "Y-M-D H:M" --text t | queue | posts | replies <id>
 #   ./run.sh rollout <pkg> [--tracks alpha,beta,production]   confirm draft releases, then ./run.sh review <pkg>
 #   ./run.sh listing <cmd> <pkg> ...  app name, descriptions, graphics (./run.sh listing help)
 #   ./run.sh content <pkg> [--only a,b]  App content declarations from declarations/<pkg>.json (--status to check)
@@ -64,6 +65,7 @@ case "$cmd" in
              exec "${CLI[@]}" search "$@" --headed
            fi
            exec "${CLI[@]}" search "$@" ;;
+  threads) exec "${CLI[@]}" threads "$@" ;;
   aistudio) exec "${CLI[@]}" aistudio "$@" ;;
   fb)      exec "${CLI[@]}" fb "$@" ;;
   meta)    exec "${CLI[@]}" meta "$@" ;;
@@ -96,6 +98,6 @@ case "$cmd" in
       *) echo "== finished with errors (exit $rc), screenshots in ~/.config/gpc-cli/" ;;
     esac
     exit $rc ;;
-  -h|--help|help) sed -n '2,26p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,27p' "$DIR/run.sh" | sed 's/^# \{0,1\}//' ;;
   *) echo "unknown command: $cmd (see ./run.sh help)" >&2; exit 1 ;;
 esac

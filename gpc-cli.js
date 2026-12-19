@@ -40,6 +40,8 @@
 //                                      Facebook Page Reels from the whatif-automation Shorts (Graph API)
 //   gpc-cli aistudio projects | keys [--project p] | usage [--days 30] | create --project p --name n | delete|restore|key-string <uid> --project p
 //                | restrict <uid> --project p --services a,b      Gemini / AI Studio API keys (Google Cloud APIs, gcloud login)
+//   gpc-cli threads auth-url | auth --code c | refresh | me | post --text t [--image u,u] [--video u] [--link u] | schedule --at "Y-M-D H:M" ...
+//                | queue | cancel <id> | run-due | posts | replies <id> | reply <id> --text t | hide <id> [--unhide] | delete <id>   Threads
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
 //          --developer <id> (default from config), --refresh (rebuild the package -> app id cache)
@@ -66,6 +68,8 @@ const devOpt = opt('--developer'), OUT = opt('--out'), FILE = opt('--file'), PRE
 const CLASS = opt('--class'), KEYHASH = opt('--key-hash'), PRIVACY = opt('--privacy-url'), TERMS = opt('--terms-url'), DELETION = opt('--deletion-url'), CATEGORY = opt('--category'), ICON = opt('--icon'), USECASE = opt('--use-case'), BUSINESS = opt('--business');
 const FBAPP = opt('--app'), FBPAGE = opt('--page'), FROM = opt('--from'), MINVIEWS = opt('--min-views'), MAX = opt('--max');
 const GPROJECT = opt('--project'), GSERVICES = opt('--services'), GDAYS = opt('--days');
+const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), TLINK = opt('--link'), TREPLY = opt('--reply-control'), TAT = opt('--at'), TCODE = opt('--code'), TSTATE = opt('--state'), TLIMIT = opt('--limit'), TFIRST = opt('--first-reply');
+const TUNHIDE = flag('--unhide'), TFORCE = flag('--force');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -77,7 +81,7 @@ const log = (...a) => { if (!JSONOUT) console.log(...a); };
 const die = (m, code = 1) => { console.error('gpc-cli: ' + m); process.exit(code); };
 
 function usage() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 45).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 47).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 async function login(site) {
@@ -609,6 +613,14 @@ async function main() {
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { const f = path.join(CONF_DIR, 'error-search.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
     finally { await ctx.close(); }
+    process.exit(0);
+  }
+  if (cmd === 'threads') {
+    const sub = pkgs.shift();
+    try {
+      const r = await require('./threads')({ log, die, DRY, CONF_DIR })(sub, { key: pkgs[0], text: TTEXT, image: TIMAGE, video: TVIDEO, link: TLINK, replyControl: TREPLY, at: TAT, code: TCODE, state: TSTATE, limit: TLIMIT, firstReply: TFIRST, unhide: TUNHIDE, force: TFORCE });
+      if (JSONOUT) console.log(JSON.stringify(r, null, 2));
+    } catch (e) { die(e.message.split('\n')[0], e.expired ? 3 : 2); }
     process.exit(0);
   }
   if (cmd === 'aistudio') {
