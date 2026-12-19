@@ -128,11 +128,18 @@ module.exports = ({ log, die, DRY, CONF_DIR }) => {
     } else {
       container = await api('POST', `/${t.userId}/threads`, { ...base, media_type: 'TEXT', text: p.text, ...(p.link ? { link_attachment: p.link } : {}) });
     }
-    if (items.length) await ready(container.id);
-    const pub = await api('POST', `/${t.userId}/threads_publish`, { creation_id: container.id });
+    // Threads needs a moment before a fresh container can be published, text and replies included: wait for its
+    // status, then retry the publish while it still answers "not found"
+    await ready(container.id);
+    let pub;
+    for (let i = 0; ; i++) {
+      try { pub = await api('POST', `/${t.userId}/threads_publish`, { creation_id: container.id }); break; }
+      catch (e) { if (i >= 5 || !/not be found|tidak dapat ditemukan|does not exist|not found/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 4000 * (i + 1))); }
+    }
     const post = await api('GET', `/${pub.id}`, { fields: 'id,permalink,timestamp' }).catch(() => ({ id: pub.id }));
     const out = { id: pub.id, permalink: post.permalink || null, timestamp: post.timestamp || new Date().toISOString() };
     if (p.first_reply && !replyTo) {
+      await new Promise(r => setTimeout(r, 5000)); // the new post must be visible before it can be replied to
       try { out.firstReply = (await publish({ text: p.first_reply, images: [], video: null, link: null, reply_control: 'everyone' }, pub.id)).id; }
       catch (e) { out.firstReplyError = e.message; } // the post itself is out: report, do not fail
     }
