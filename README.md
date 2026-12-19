@@ -42,6 +42,7 @@ For the `meta` commands, run `./run.sh login facebook` once as well (same profil
 ./run.sh search sites | inspect <url> | request-index <url> | sitemaps <domain> | sitemap-add <sitemap-url>
 ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u --deletion-url u --category c --icon f.png] | android <app-id> --package p [--key-hash SHA-1] | live <app-id> on|off
 ./run.sh fb token --app <app-id> --headed | pages | reels --page <id|name> [--max 1] [--min-views 2000] | stats --page p | recaption --page p   # Facebook Page Reels
+./run.sh aistudio projects | keys [--project p] | create --project p --name n | delete|restore|key-string <uid> --project p | restrict <uid> --project p --services a,b
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
 
@@ -53,6 +54,15 @@ Extra options: `--headed` (show the browser), `--dry-run`, `--json`, `--refresh`
 `--min-views`) that are not posted yet, as Reels through the Graph API. The video comes from `runs/<run>/final.mp4`,
 or is downloaded from YouTube with yt-dlp (needs ffmpeg on PATH). Page tokens live in `~/.config/gpc-cli/fb-pages.json`
 (mode 600), the posted list in `~/.config/gpc-cli/fb-reels.json`.
+
+## Gemini / AI Studio API keys
+
+`aistudio` manages API keys through the official Google Cloud APIs (API Keys, Service Usage, Cloud Billing, Cloud
+Monitoring), not the AI Studio web page (it refuses automated browsers). It needs the Google Cloud CLI signed in once:
+`~/google-cloud-sdk/bin/gcloud auth login --no-launch-browser` (or set `GCLOUD`). `keys` lists every project's keys with
+their API restriction and 7-day request/error counts; `create` makes a key restricted to `generativelanguage.googleapis.com`
+and prints it once; `delete` keeps the key restorable for 30 days (`restore`). Key values are only printed by `create`
+and `key-string`.
 
 ## Per-app data (kept local, git-ignored)
 
