@@ -11,8 +11,13 @@
 //                                      posted videos are kept in ~/.config/gpc-cli/fb-reels.json
 //   fb stats --page <id|name>          plays, replays, average watch time, reactions, comments, shares per Reel
 //   fb recaption --page <id|name> [--dry-run]   rewrite captions of Reels already posted in the current format
+//   fb reel-info <fb-video-id>         title, description and link of a posted Reel (material for group captions)
+//   fb groups list | add --name n --url https://www.facebook.com/groups/... [--rules r] [--every 7] | remove <id>
+//   fb groups shared --group <id> --reel <fb-video-id>   record that you shared a Reel to a group
+//                                      Groups are shared BY HAND: Meta has no API for group posts and automated posting
+//                                      to groups is spam to Facebook; this only keeps the list, the log and the waits.
 
-const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { spawnSync } = require('child_process');
 
 // Facebook caption from the YouTube title/description: hook, one or two sentences of answer, a comment question,
 // the AI disclosure with the source sites, local hashtags. No #shorts, no link list (both read as a YouTube copy).
@@ -204,13 +209,80 @@ module.exports = ({ log, die, DRY, HEADED, CONF_DIR }) => {
     return done;
   }
 
+  // ---------------------------------------------------------------- groups (assisted sharing, by hand)
+  const GROUPS = path.join(CONF_DIR, 'fb-groups.json');
+  const groupsData = () => read(GROUPS, { groups: [], shares: [] });
+
+  function reelInfo(id, from) {
+    const entry = Object.entries(read(POSTED, {})).find(([, r]) => r.fb_video === String(id));
+    if (!entry) die(`no posted Reel ${id} (see: fb stats)`);
+    const [yt, r] = entry;
+    from = path.resolve(from || path.join(__dirname, '..', 'whatif-automation'));
+    const v = (JSON.parse(fs.readFileSync(path.join(from, 'data', 'analytics', 'videos.json'), 'utf8')).videos || []).find(x => x.video === yt) || {};
+    const m = (v.run && runMeta(from)[v.run]) || {};
+    return { fb_video: r.fb_video, youtube: yt, url: `https://www.facebook.com/reel/${r.fb_video}/`, title: (m.title || v.title || '').replace(/\s*#shorts\b/gi, ''),
+      description: (m.description || '').split(/\n\s*\n/)[0] || '', posted: r.at };
+  }
+
+  // a group is "due" again when its wait (default 7 days) has passed since the last share
+  function groupsList() {
+    const d = groupsData();
+    return d.groups.map(g => {
+      const last = d.shares.filter(x => x.group === g.id).sort((x, y) => y.at.localeCompare(x.at))[0] || null;
+      const next = last ? new Date(Date.parse(last.at) + g.every * 86400e3) : null;
+      return { ...g, lastShare: last, nextAllowed: next ? next.toISOString() : null, due: !next || next <= new Date(), shared: d.shares.filter(x => x.group === g.id).map(x => x.reel) };
+    });
+  }
+
+  function groups(a) {
+    const action = a.key || 'list', d = groupsData();
+    if (action === 'list') {
+      const r = groupsList();
+      for (const g of r) log(`  ${g.id}  ${(g.due ? 'boleh' : 'tunggu ' + g.nextAllowed.slice(0, 10)).padEnd(17)} tiap ${g.every} hari  ${g.name}  ${g.url}`);
+      if (!r.length) log('  (belum ada grup: fb groups add --name "…" --url https://www.facebook.com/groups/…)');
+      return r;
+    }
+    if (action === 'add') {
+      const url = String(a.url || '').trim().replace(/[?#].*$/, '');
+      if (!/^https:\/\/(www\.|m\.)?facebook\.com\/groups\/[\w.-]+\/?$/.test(url)) die('--url must be https://www.facebook.com/groups/<name-or-id>');
+      const name = String(a.name || '').trim();
+      if (!name || name.length > 100) die('--name is required (max 100 characters)');
+      const every = Math.max(1, Math.min(60, Number(a.every || 7)));
+      if (d.groups.some(g => g.url === url)) die('that group is already in the list');
+      const g = { id: crypto.randomBytes(3).toString('hex'), name, url, rules: String(a.rules || '').trim().slice(0, 500), every, addedAt: new Date().toISOString() };
+      if (DRY) { log(`  would add ${name}`); return null; }
+      d.groups.push(g); write(GROUPS, d); log(`  ✓ added ${g.id} ${name}`);
+      return g;
+    }
+    if (action === 'remove') {
+      const id = String(a.group || a.arg || '');
+      if (!d.groups.some(g => g.id === id)) die(`no group ${id}`);
+      if (DRY) { log(`  would remove ${id}`); return null; }
+      d.groups = d.groups.filter(g => g.id !== id); write(GROUPS, d); log(`  ✓ removed ${id}`);
+      return { id, removed: true };
+    }
+    if (action === 'shared') {
+      const id = String(a.group || ''), reel = String(a.reel || '');
+      const g = d.groups.find(x => x.id === id);
+      if (!g) die(`no group ${id}`);
+      if (!Object.values(read(POSTED, {})).some(r => r.fb_video === reel)) die(`no posted Reel ${reel}`);
+      if (DRY) { log(`  would record ${reel} → ${g.name}`); return null; }
+      const x = { group: id, reel, at: new Date().toISOString() };
+      d.shares.push(x); write(GROUPS, d); log(`  ✓ recorded ${reel} → ${g.name}`);
+      return x;
+    }
+    die('usage: fb groups list | add --name n --url u [--rules r] [--every 7] | remove <id> | shared --group <id> --reel <fb-video-id>');
+  }
+
   return async (sub, a, { page }) => {
+    if (sub === 'reel-info') { const r = reelInfo(a.key, a.from); log(`  ${r.title}\n  ${r.url}\n  ${r.description}`); return r; }
+    if (sub === 'groups') return groups(a);
     if (sub === 'token') return token(page, a.app);
     if (sub === 'pages') { const s = read(PAGES, {}); for (const [i, p] of Object.entries(s)) log(`  ${i}  ${p.name}  (token from ${p.at.slice(0, 10)})`); return Object.keys(s); }
     if (sub === 'reels') return reels(a);
     if (sub === 'stats') return stats(a);
     if (sub === 'recaption') return recaption(a);
-    die('usage: fb <token|pages|reels|stats|recaption> ... (gpc-cli help)');
+    die('usage: fb <token|pages|reels|stats|recaption|reel-info|groups> ... (gpc-cli help)');
   };
 };
 module.exports.fbCaption = fbCaption;

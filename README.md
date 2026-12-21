@@ -56,6 +56,14 @@ Extra options: `--headed` (show the browser), `--dry-run`, `--json`, `--refresh`
 or is downloaded from YouTube with yt-dlp (needs ffmpeg on PATH). Page tokens live in `~/.config/gpc-cli/fb-pages.json`
 (mode 600), the posted list in `~/.config/gpc-cli/fb-reels.json`.
 
+### Sharing Reels to Facebook groups (by hand)
+
+Meta has no API for posting to groups, and automated posting to many groups is spam to Facebook (the account behind
+the Page, Meta Developers and Business Suite would be at risk), so gpc-cli does **not** post to groups. `fb groups`
+keeps your own list of groups (name, URL, promotion rules, how many days between shares) and a log of which Reel went
+to which group; `fb reel-info <fb-video>` gives a Reel's title, description and link for a caption. The dashboard
+(Sosmed → Facebook → Bagikan ke grup) writes discussion-style captions and lets you copy, open the group and post yourself.
+
 ## Threads
 
 `threads` posts to Threads through the official Threads API (Meta app "gitgitmiko Threads", use case "Access the Threads

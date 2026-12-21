@@ -38,6 +38,7 @@
 //                [--key-hash h|SHA-1] | live <app-id> on|off      Meta for Developers (sign in: gpc-cli login facebook)
 //   gpc-cli fb token --app <app-id> --headed | pages | reels|stats|recaption --page <id|name> [--from dir] [--min-views 2000] [--max 1]
 //                                      Facebook Page Reels from the whatif-automation Shorts (Graph API)
+//   gpc-cli fb reel-info <fb-video> | groups list|add|remove|shared ...   share Reels to groups BY HAND (list, log, waits)
 //   gpc-cli aistudio projects | keys [--project p] | usage [--days 30] | create --project p --name n | delete|restore|key-string <uid> --project p
 //                | restrict <uid> --project p --services a,b      Gemini / AI Studio API keys (Google Cloud APIs, gcloud login)
 //   gpc-cli threads auth-url | auth --code c | refresh | me | post --text t [--image u,u] [--video u] [--link u] | schedule --at "Y-M-D H:M" ...
@@ -70,6 +71,7 @@ const FBAPP = opt('--app'), FBPAGE = opt('--page'), FROM = opt('--from'), MINVIE
 const GPROJECT = opt('--project'), GSERVICES = opt('--services'), GDAYS = opt('--days');
 const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), TLINK = opt('--link'), TREPLY = opt('--reply-control'), TAT = opt('--at'), TCODE = opt('--code'), TSTATE = opt('--state'), TLIMIT = opt('--limit'), TFIRST = opt('--first-reply');
 const TUNHIDE = flag('--unhide'), TFORCE = flag('--force');
+const FURL = opt('--url'), FRULES = opt('--rules'), FEVERY = opt('--every'), FGROUP = opt('--group'), FREEL = opt('--reel');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -81,7 +83,7 @@ const log = (...a) => { if (!JSONOUT) console.log(...a); };
 const die = (m, code = 1) => { console.error('gpc-cli: ' + m); process.exit(code); };
 
 function usage() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 47).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 48).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 async function login(site) {
@@ -634,7 +636,7 @@ async function main() {
   if (cmd === 'fb') {
     const sub = pkgs.shift();
     const run = require('./fb')({ log, die, DRY, HEADED, CONF_DIR });
-    const a = { app: FBAPP, page: FBPAGE, from: FROM, minViews: MINVIEWS, max: MAX };
+    const a = { app: FBAPP, page: FBPAGE, from: FROM, minViews: MINVIEWS, max: MAX, key: pkgs[0], arg: pkgs[1], name: NAME, url: FURL, rules: FRULES, every: FEVERY, group: FGROUP, reel: FREEL };
     const b = sub === 'token' ? await open() : {};
     try {
       const r = await run(sub, a, { page: b.page });
