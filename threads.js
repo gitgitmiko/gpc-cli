@@ -8,6 +8,7 @@
 //   threads me                            profile, token expiry, publishing quota, 7-day account insights
 //   threads post --text "..." [--image url[,url..]] [--video url] [--link url] [--first-reply "..."] [--reply-control everyone|accounts_you_follow|mentioned_only]
 //                                         --first-reply: your own reply right after the post (e.g. the download link)
+//                                         --topic "Valorant": topic tag, puts the post in that topic's feed (1-50 chars, no . or &)
 //   threads schedule --at "2026-12-20 19:00" --text "..." [same media options]   queue a post (WIB unless the time says otherwise)
 //   threads queue | cancel <id> | run-due   scheduled posts; run-due publishes the ones that are due (cron every 5 min)
 //   threads posts [--limit 25]            recent posts with views, likes, replies, reposts, quotes, shares
@@ -98,9 +99,11 @@ module.exports = ({ log, die, DRY, CONF_DIR }) => {
     if (a.link && (images.length || video)) die('--link only works on a text post (Threads shows it as a link preview)');
     const reply_control = a.replyControl || 'everyone';
     if (!['everyone', 'accounts_you_follow', 'mentioned_only'].includes(reply_control)) die('--reply-control everyone | accounts_you_follow | mentioned_only');
+    const topic_tag = String(a.topic || '').trim().replace(/^#/, '') || null;
+    if (topic_tag && (topic_tag.length > 50 || /[.&]/.test(topic_tag))) die('--topic is 1-50 characters without "." or "&"');
     const first_reply = String(a.firstReply || '').trim() || null;
     if (first_reply && [...first_reply].length > 500) die('--first-reply is longer than 500 characters');
-    return { text, images, video, link: a.link || null, reply_control, first_reply };
+    return { text, images, video, link: a.link || null, reply_control, first_reply, topic_tag };
   }
 
   // media containers are processed by Threads before they can be published
@@ -116,7 +119,7 @@ module.exports = ({ log, die, DRY, CONF_DIR }) => {
 
   async function publish(p, replyTo) {
     const t = account();
-    const base = { reply_control: p.reply_control, ...(replyTo ? { reply_to_id: replyTo } : {}) };
+    const base = { reply_control: p.reply_control, ...(replyTo ? { reply_to_id: replyTo } : {}), ...(p.topic_tag && !replyTo ? { topic_tag: p.topic_tag } : {}) };
     const items = [...p.images.map(u => ({ media_type: 'IMAGE', image_url: u })), ...(p.video ? [{ media_type: 'VIDEO', video_url: p.video }] : [])];
     let container;
     if (items.length > 1) {
@@ -149,7 +152,7 @@ module.exports = ({ log, die, DRY, CONF_DIR }) => {
   async function post(a) {
     const p = checkPost(a);
     const kind = p.images.length + (p.video ? 1 : 0) > 1 ? 'carousel' : p.video ? 'video' : p.images.length ? 'image' : 'text';
-    log(`  ${kind} post, ${[...p.text].length}/500 characters${p.link ? ' + link ' + p.link : ''}${p.first_reply ? ' + first reply' : ''}${p.reply_control !== 'everyone' ? ' · replies: ' + p.reply_control : ''}`);
+    log(`  ${kind} post, ${[...p.text].length}/500 characters${p.link ? ' + link ' + p.link : ''}${p.first_reply ? ' + first reply' : ''}${p.topic_tag ? ' · topic ' + p.topic_tag : ''}${p.reply_control !== 'everyone' ? ' · replies: ' + p.reply_control : ''}`);
     if (DRY) { log('  (dry run: not posted)'); return null; }
     const r = await publish(p);
     log(`  ✓ posted ${r.permalink || r.id}${r.firstReply ? ' + first reply' : ''}`);
@@ -172,7 +175,7 @@ module.exports = ({ log, die, DRY, CONF_DIR }) => {
     if (at < Date.now() - 60e3) die('that time is in the past');
     const q = read(QUEUE, []);
     const item = { id: crypto.randomBytes(4).toString('hex'), at: at.toISOString(), ...p, status: 'scheduled', createdAt: new Date().toISOString() };
-    log(`  scheduled for ${at.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB (${item.id})`);
+    log(`  ${DRY ? 'would schedule' : 'scheduled'} for ${at.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB${DRY ? '' : ` (${item.id})`}`);
     if (DRY) return null;
     q.push(item); write(QUEUE, q);
     return item;

@@ -69,7 +69,7 @@ const devOpt = opt('--developer'), OUT = opt('--out'), FILE = opt('--file'), PRE
 const CLASS = opt('--class'), KEYHASH = opt('--key-hash'), PRIVACY = opt('--privacy-url'), TERMS = opt('--terms-url'), DELETION = opt('--deletion-url'), CATEGORY = opt('--category'), ICON = opt('--icon'), USECASE = opt('--use-case'), BUSINESS = opt('--business');
 const FBAPP = opt('--app'), FBPAGE = opt('--page'), FROM = opt('--from'), MINVIEWS = opt('--min-views'), MAX = opt('--max');
 const GPROJECT = opt('--project'), GSERVICES = opt('--services'), GDAYS = opt('--days');
-const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), TLINK = opt('--link'), TREPLY = opt('--reply-control'), TAT = opt('--at'), TCODE = opt('--code'), TSTATE = opt('--state'), TLIMIT = opt('--limit'), TFIRST = opt('--first-reply');
+const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), TLINK = opt('--link'), TREPLY = opt('--reply-control'), TAT = opt('--at'), TCODE = opt('--code'), TSTATE = opt('--state'), TLIMIT = opt('--limit'), TFIRST = opt('--first-reply'), TTOPIC = opt('--topic');
 const TUNHIDE = flag('--unhide'), TFORCE = flag('--force');
 const FURL = opt('--url'), FRULES = opt('--rules'), FEVERY = opt('--every'), FGROUP = opt('--group'), FREEL = opt('--reel');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
@@ -620,7 +620,7 @@ async function main() {
   if (cmd === 'threads') {
     const sub = pkgs.shift();
     try {
-      const r = await require('./threads')({ log, die, DRY, CONF_DIR })(sub, { key: pkgs[0], text: TTEXT, image: TIMAGE, video: TVIDEO, link: TLINK, replyControl: TREPLY, at: TAT, code: TCODE, state: TSTATE, limit: TLIMIT, firstReply: TFIRST, unhide: TUNHIDE, force: TFORCE });
+      const r = await require('./threads')({ log, die, DRY, CONF_DIR })(sub, { key: pkgs[0], text: TTEXT, image: TIMAGE, video: TVIDEO, link: TLINK, replyControl: TREPLY, at: TAT, code: TCODE, state: TSTATE, limit: TLIMIT, firstReply: TFIRST, topic: TTOPIC, unhide: TUNHIDE, force: TFORCE });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { die(e.message.split('\n')[0], e.expired ? 3 : 2); }
     process.exit(0);
