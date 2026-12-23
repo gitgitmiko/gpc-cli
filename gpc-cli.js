@@ -43,6 +43,8 @@
 //                | restrict <uid> --project p --services a,b      Gemini / AI Studio API keys (Google Cloud APIs, gcloud login)
 //   gpc-cli threads auth-url | auth --code c | refresh | me | post --text t [--image u,u] [--video u] [--link u] | schedule --at "Y-M-D H:M" ...
 //                | queue | cancel <id> | run-due | posts | replies <id> | reply <id> --text t | hide <id> [--unhide] | delete <id>   Threads
+//   gpc-cli cf verify | zones | security <domain> | rules <domain> | events <domain> [--path p] [--ua t] [--hours 24] | dns <domain>
+//                                      Cloudflare, read-only (API token in ~/.config/gpc-cli/cloudflare-token)
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
 //          --developer <id> (default from config), --refresh (rebuild the package -> app id cache)
@@ -72,6 +74,7 @@ const GPROJECT = opt('--project'), GSERVICES = opt('--services'), GDAYS = opt('-
 const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), TLINK = opt('--link'), TREPLY = opt('--reply-control'), TAT = opt('--at'), TCODE = opt('--code'), TSTATE = opt('--state'), TLIMIT = opt('--limit'), TFIRST = opt('--first-reply'), TTOPIC = opt('--topic');
 const TUNHIDE = flag('--unhide'), TFORCE = flag('--force');
 const FURL = opt('--url'), FRULES = opt('--rules'), FEVERY = opt('--every'), FGROUP = opt('--group'), FREEL = opt('--reel');
+const CPATH = opt('--path'), CUA = opt('--ua'), CHOURS = opt('--hours');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -83,7 +86,7 @@ const log = (...a) => { if (!JSONOUT) console.log(...a); };
 const die = (m, code = 1) => { console.error('gpc-cli: ' + m); process.exit(code); };
 
 function usage() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 48).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 50).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 async function login(site) {
@@ -615,6 +618,14 @@ async function main() {
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { const f = path.join(CONF_DIR, 'error-search.png'); await page.screenshot({ path: f, fullPage: true }).catch(() => {}); die(e.message.split('\n')[0] + ` (screenshot ${f})`, 2); }
     finally { await ctx.close(); }
+    process.exit(0);
+  }
+  if (cmd === 'cf') {
+    const sub = pkgs.shift();
+    try {
+      const r = await require('./cloudflare')({ log, die, CONF_DIR })(sub, { key: pkgs[0], path: CPATH, ua: CUA, hours: CHOURS });
+      if (JSONOUT) console.log(JSON.stringify(r, null, 2));
+    } catch (e) { die(e.message.split('\n')[0], 2); }
     process.exit(0);
   }
   if (cmd === 'threads') {

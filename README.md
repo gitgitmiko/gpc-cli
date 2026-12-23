@@ -43,6 +43,7 @@ For the `meta` commands, run `./run.sh login facebook` once as well (same profil
 ./run.sh meta apps | create --name "App" | basic <app-id> [--privacy-url u --deletion-url u --category c --icon f.png] | android <app-id> --package p [--key-hash SHA-1] | live <app-id> on|off
 ./run.sh fb token --app <app-id> --headed | pages | reels --page <id|name> [--max 1] [--min-views 2000] | stats --page p | recaption --page p   # Facebook Page Reels
 ./run.sh threads me | post --text t [--image u,u] [--first-reply t] [--topic "Valorant"] | schedule --at "Y-M-D H:M" ... | queue | posts | replies <id> | reply <id> --text t
+./run.sh cf verify | zones | security <domain> | rules <domain> | events <domain> [--path /sitemap.xml] [--ua Googlebot] | dns <domain>
 ./run.sh aistudio projects | keys [--project p] | usage [--days 30] | create --project p --name n | delete|restore|key-string <uid> --project p | restrict <uid> --project p --services a,b
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
@@ -73,6 +74,14 @@ Threads → Hubungkan Threads; the OAuth callback is `https://dashboard.gitgitmi
 `threads auth-url` + `threads auth --code`. While the app is in Development only Threads Testers can connect. Scheduled
 posts live in `~/.config/gpc-cli/threads-queue.json`; cron runs `threads run-due` every 5 minutes. Images must be public
 JPEG/PNG URLs. `--topic` sets the post's topic tag (1–50 characters, no `.` or `&`), which puts it in that topic's feed.
+
+## Cloudflare (read-only)
+
+`cf` reads Cloudflare through the official API with a custom API token that only has Read permissions (Zone, Zone
+Settings, Bot Management, Firewall Services, Analytics, DNS), saved in `~/.config/gpc-cli/cloudflare-token` (mode 600).
+`security` shows the bot settings (Bot Fight Mode, AI bot blocking, security level), `rules` the WAF/custom rules, and
+`events` the requests Cloudflare blocked or challenged (GraphQL firewall events), e.g. `--path /sitemap.xml --ua Googlebot`.
+It changes nothing.
 
 ## Gemini / AI Studio API keys
 

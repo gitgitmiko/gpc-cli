@@ -105,7 +105,10 @@ module.exports = ({ log, die, DRY }) => {
     const okBtn = btn(page, /^\s*(Got it|Dismiss|OK)\s*$/i);
     if (await okBtn.count()) await okBtn.first().click().catch(() => {});
     if (/Indexing requested/i.test(t)) { log(`  ✓ indexing requested for ${url}`); return { url, requested: true }; }
-    const why = /Quota exceeded/i.test(t) ? 'daily quota exceeded, try again tomorrow' : (t.split('\n').find(x => /rejected|went wrong/i.test(x)) || 'request failed') + ' (headless Chrome is refused: use --headed, with xvfb-run -a on a server)';
+    // "Something went wrong / try again later" is Google refusing the request: always for headless Chrome, and now and
+    // then for a visible one too (temporary on Google's side), so the hint names both
+    const why = /Quota exceeded/i.test(t) ? 'daily quota exceeded, try again tomorrow'
+      : (t.split('\n').find(x => /rejected|went wrong/i.test(x)) || 'request failed') + ' (Google refused it: headless Chrome always is, use --headed / run.sh; if it already was headed, Google is limiting requests for now: try again in a few hours)';
     throw new Error(`${url}: ${why}`);
   }
 
