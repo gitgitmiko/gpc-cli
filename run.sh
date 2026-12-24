@@ -17,6 +17,7 @@
 #   ./run.sh aistudio projects | keys | create --project p --name n | delete <uid> --project p   Gemini API keys
 #   ./run.sh threads me | post --text t [--image u] [--link u] | schedule --at "Y-M-D H:M" --text t | queue | posts | replies <id>
 #   ./run.sh cf verify | zones | security <domain> | rules <domain> | events <domain> [--path /sitemap.xml] | dns <domain>
+#   ./run.sh gcp projects | info --project p | create --project id --name n [--firebase] | apps | auth | users | firestore | logs | fcm   Google Cloud / Firebase
 #   ./run.sh rollout <pkg> [--tracks alpha,beta,production]   confirm draft releases, then ./run.sh review <pkg>
 #   ./run.sh listing <cmd> <pkg> ...  app name, descriptions, graphics (./run.sh listing help)
 #   ./run.sh content <pkg> [--only a,b]  App content declarations from declarations/<pkg>.json (--status to check)
@@ -68,6 +69,7 @@ case "$cmd" in
            exec "${CLI[@]}" search "$@" ;;
   cf)      exec "${CLI[@]}" cf "$@" ;;
   threads) exec "${CLI[@]}" threads "$@" ;;
+  gcp)     exec "${CLI[@]}" gcp "$@" ;;
   aistudio) exec "${CLI[@]}" aistudio "$@" ;;
   fb)      exec "${CLI[@]}" fb "$@" ;;
   meta)    exec "${CLI[@]}" meta "$@" ;;

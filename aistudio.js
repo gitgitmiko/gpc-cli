@@ -13,30 +13,11 @@
 //   aistudio usage [--project p] [--days 30]  Gemini tokens per model (input + output) for projects with billing on
 // Changes support --dry-run. Key values are never printed except by create and key-string.
 
-const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
-
 const GEMINI = 'generativelanguage.googleapis.com';
 
 module.exports = ({ log, die, DRY }) => {
-  const GCLOUD = process.env.GCLOUD || [path.join(os.homedir(), 'google-cloud-sdk', 'bin', 'gcloud'), '/usr/bin/gcloud'].find(f => fs.existsSync(f));
-  let token = null;
-  function auth() {
-    if (token) return token;
-    if (!GCLOUD) die('gcloud not installed (expected ~/google-cloud-sdk/bin/gcloud)');
-    try {
-      token = execFileSync(GCLOUD, ['auth', 'print-access-token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    } catch (e) {
-      die('gcloud is not signed in: run "gcloud auth login --no-launch-browser"', 3);
-    }
-    return token;
-  }
+  const { api } = require('./gcloud')(die);
 
-  async function api(method, url, body) {
-    const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + auth(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    const j = await r.json().catch(() => ({}));
-    if (j.error) { const e = new Error(`${j.error.status || r.status}: ${j.error.message}`); e.status = j.error.status; throw e; }
-    return j;
-  }
   // long-running operations (create, delete, undelete, patch)
   async function wait(op) {
     for (let i = 0; i < 60 && !op.done; i++) { await new Promise(r => setTimeout(r, 1000)); op = await api('GET', `https://apikeys.googleapis.com/v2/${op.name}`); }

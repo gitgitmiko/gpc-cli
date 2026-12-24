@@ -45,6 +45,10 @@
 //                | queue | cancel <id> | run-due | posts | replies <id> | reply <id> --text t | hide <id> [--unhide] | delete <id>   Threads
 //   gpc-cli cf verify | zones | security <domain> | rules <domain> | events <domain> [--path p] [--ua t] [--hours 24] | dns <domain>
 //                                      Cloudflare, read-only (API token in ~/.config/gpc-cli/cloudflare-token)
+//   gpc-cli gcp projects | info --project p | create --project id --name n [--firebase] | services|enable|disable <api> --project p
+//                | apps | add-android --package p | add-sha <app-id> --key-hash h | android-config <app-id> [--out f] | auth | users
+//                | firestore [--path col/doc] | logs [--hours 24] [--severity WARNING] | fcm --topic t|--device tok --title t --text b
+//                                      Google Cloud / Firebase projects (official APIs, gcloud login)
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
 //          --developer <id> (default from config), --refresh (rebuild the package -> app id cache)
@@ -75,6 +79,7 @@ const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), T
 const TUNHIDE = flag('--unhide'), TFORCE = flag('--force');
 const FURL = opt('--url'), FRULES = opt('--rules'), FEVERY = opt('--every'), FGROUP = opt('--group'), FREEL = opt('--reel');
 const CPATH = opt('--path'), CUA = opt('--ua'), CHOURS = opt('--hours');
+const GTITLE = opt('--title'), GDEVICE = opt('--device'), GSEVERITY = opt('--severity'), GFIREBASE = flag('--firebase');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -86,7 +91,7 @@ const log = (...a) => { if (!JSONOUT) console.log(...a); };
 const die = (m, code = 1) => { console.error('gpc-cli: ' + m); process.exit(code); };
 
 function usage() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 50).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, fs.readFileSync(__filename, 'utf8').split('\n').indexOf("'use strict';")).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 async function login(site) {
@@ -634,6 +639,14 @@ async function main() {
       const r = await require('./threads')({ log, die, DRY, CONF_DIR })(sub, { key: pkgs[0], text: TTEXT, image: TIMAGE, video: TVIDEO, link: TLINK, replyControl: TREPLY, at: TAT, code: TCODE, state: TSTATE, limit: TLIMIT, firstReply: TFIRST, topic: TTOPIC, unhide: TUNHIDE, force: TFORCE });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { die(e.message.split('\n')[0], e.expired ? 3 : 2); }
+    process.exit(0);
+  }
+  if (cmd === 'gcp') {
+    const sub = pkgs.shift();
+    try {
+      const r = await require('./gcp')({ log, die, DRY })(sub, { key: pkgs[0], project: GPROJECT, name: NAME, firebase: GFIREBASE, package: PACKAGE, keyHash: KEYHASH, out: OUT, limit: TLIMIT, path: CPATH, hours: CHOURS, severity: GSEVERITY, topic: TTOPIC, device: GDEVICE, title: GTITLE, text: TTEXT });
+      if (JSONOUT) console.log(JSON.stringify(r, null, 2));
+    } catch (e) { die(e.message.split('\n')[0], 2); }
     process.exit(0);
   }
   if (cmd === 'aistudio') {

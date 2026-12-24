@@ -44,6 +44,7 @@ For the `meta` commands, run `./run.sh login facebook` once as well (same profil
 ./run.sh fb token --app <app-id> --headed | pages | reels --page <id|name> [--max 1] [--min-views 2000] | stats --page p | recaption --page p   # Facebook Page Reels
 ./run.sh threads me | post --text t [--image u,u] [--first-reply t] [--topic "Valorant"] | schedule --at "Y-M-D H:M" ... | queue | posts | replies <id> | reply <id> --text t
 ./run.sh cf verify | zones | security <domain> | rules <domain> | events <domain> [--path /sitemap.xml] [--ua Googlebot] | dns <domain>
+./run.sh gcp projects | info --project p | create --project id --name n [--firebase] | apps | auth | users | firestore [--path c/d] | logs | fcm --topic t --title t --text b
 ./run.sh aistudio projects | keys [--project p] | usage [--days 30] | create --project p --name n | delete|restore|key-string <uid> --project p | restrict <uid> --project p --services a,b
 ./run.sh adsense sites | check <domain> | add-site|verify|request-review <domain> | auto-optimize <domain> on|off | units | create-unit --name n
 ```
@@ -93,6 +94,16 @@ and prints it once; `delete` keeps the key restorable for 30 days (`restore`). `
 tokens per model for projects with billing on (Cloud Monitoring keeps about six weeks); the cost itself is only in Cloud
 Billing reports (link printed per project), since the API has no cost data without a BigQuery billing export. Key values are only printed by `create`
 and `key-string`.
+
+## Google Cloud / Firebase projects
+
+`gcp` reads and manages Google Cloud projects through the official APIs (Resource Manager, Service Usage, Cloud Billing,
+Firebase Management, Identity Toolkit, Firestore, Cloud Logging, FCM), signed with the same gcloud login as `aistudio`.
+`info` summarises a project; `create --firebase` makes a new project and adds Firebase (then `add-android`, `add-sha`
+and `android-config` for the app's `google-services.json`); `users` hides most of each e-mail; `firestore` lists
+collections, documents (`--path users`) or one document (`--path users/<id>`); `fcm --dry-run` only validates the
+message. Every change supports `--dry-run`. The Auth password-hash key is never printed, and `android-config` writes
+the file instead of printing it. Firebase calls send `X-Goog-User-Project`, which they need with a user login.
 
 ## Per-app data (kept local, git-ignored)
 
