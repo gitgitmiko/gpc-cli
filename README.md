@@ -101,7 +101,7 @@ and `key-string`.
 Firebase Management, Identity Toolkit, Firestore, Cloud Logging, FCM), signed with the same gcloud login as `aistudio`.
 `info` summarises a project; `create --firebase` makes a new project and adds Firebase (then `add-android`, `add-sha`
 and `android-config` for the app's `google-services.json`); `users` hides most of each e-mail; `firestore` lists
-collections, documents (`--path users`) or one document (`--path users/<id>`); `fcm --dry-run` only validates the
+collections, documents (`--path users`) or one document (`--path users/<id>`); `fcm --data '{"k":"v"}'` sends a data-only message (for apps that show it themselves); `fcm --dry-run` only validates the
 message. Every change supports `--dry-run`. The Auth password-hash key is never printed, and `android-config` writes
 the file instead of printing it. Firebase calls send `X-Goog-User-Project`, which they need with a user login.
 

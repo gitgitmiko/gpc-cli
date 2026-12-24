@@ -15,7 +15,8 @@
 //   gcp users --project p [--limit 20]        Auth users (emails partly hidden), provider, created, last sign-in
 //   gcp firestore --project p [--path col[/doc...]] [--limit 20]   collections, documents, or one document
 //   gcp logs --project p [--hours 24] [--severity WARNING] [--limit 20]   Cloud Logging entries
-//   gcp fcm --project p --topic t|--device <token> --title t --text body   push notification; --dry-run validates only
+//   gcp fcm --project p --topic t|--device <token> --title t --text body [--data '{"k":"v"}']   push notification
+//                                             (--data: data-only for apps that show it themselves); --dry-run validates only
 // Changes support --dry-run. The Auth password-hash key and API key values are never printed.
 
 const fs = require('fs');
@@ -260,7 +261,14 @@ module.exports = ({ log, die, DRY }) => {
     if (!a.topic === !a.device) die('give exactly one of --topic <name> or --device <registration token>');
     if (a.topic && !/^[a-zA-Z0-9-_.~%]{1,900}$/.test(a.topic)) die('--topic: letters, digits and -_.~% only');
     if (!a.title || !a.text) die('--title and --text are required');
-    const message = { ...(a.topic ? { topic: a.topic } : { token: a.device }), notification: { title: a.title, body: a.text } };
+    // --data '{"k":"v"}': data-only message (title/text go in as data title/body) for apps that build the notification themselves
+    let data = null;
+    if (a.data) {
+      try { data = JSON.parse(a.data); } catch { die('--data must be a JSON object, e.g. {"type":"new_content"}'); }
+      if (!data || typeof data !== 'object' || Array.isArray(data) || Object.values(data).some(v => typeof v !== 'string')) die('--data: a JSON object of string values');
+    }
+    const to = a.topic ? { topic: a.topic } : { token: a.device };
+    const message = data ? { ...to, data: { ...data, title: a.title, body: a.text }, android: { priority: 'high' } } : { ...to, notification: { title: a.title, body: a.text } };
     const r = await api('POST', `https://fcm.googleapis.com/v1/projects/${project}/messages:send`, { validate_only: !!DRY, message }, project);
     log(DRY ? `  ✓ valid; not sent (dry run) to ${a.topic ? 'topic ' + a.topic : 'one device'}` : `  ✓ sent to ${a.topic ? 'topic ' + a.topic : 'one device'}: ${r.name}`);
     return { sent: !DRY, name: r.name };

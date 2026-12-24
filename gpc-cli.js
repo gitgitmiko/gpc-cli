@@ -47,7 +47,7 @@
 //                                      Cloudflare, read-only (API token in ~/.config/gpc-cli/cloudflare-token)
 //   gpc-cli gcp projects | info --project p | create --project id --name n [--firebase] | services|enable|disable <api> --project p
 //                | apps | add-android --package p | add-sha <app-id> --key-hash h | android-config <app-id> [--out f] | auth | users
-//                | firestore [--path col/doc] | logs [--hours 24] [--severity WARNING] | fcm --topic t|--device tok --title t --text b
+//                | firestore [--path col/doc] | logs [--hours 24] [--severity WARNING] | fcm --topic t|--device tok --title t --text b [--data json]
 //                                      Google Cloud / Firebase projects (official APIs, gcloud login)
 //
 // Options: --dry-run (show what would be clicked), --headed (show the browser), --json,
@@ -79,7 +79,7 @@ const TTEXT = opt('--text'), TIMAGE = opt('--image'), TVIDEO = opt('--video'), T
 const TUNHIDE = flag('--unhide'), TFORCE = flag('--force');
 const FURL = opt('--url'), FRULES = opt('--rules'), FEVERY = opt('--every'), FGROUP = opt('--group'), FREEL = opt('--reel');
 const CPATH = opt('--path'), CUA = opt('--ua'), CHOURS = opt('--hours');
-const GTITLE = opt('--title'), GDEVICE = opt('--device'), GSEVERITY = opt('--severity'), GFIREBASE = flag('--firebase');
+const GTITLE = opt('--title'), GDEVICE = opt('--device'), GSEVERITY = opt('--severity'), GFIREBASE = flag('--firebase'), GDATA = opt('--data');
 const STATUS = flag('--status'), SCAN = flag('--scan'), GAME = flag('--game'), PAID = flag('--paid'), ACCEPT = flag('--accept-declarations'), UNLISTED = flag('--unlisted');
 const cmd = argv.shift(); const pkgs = argv;
 
@@ -644,7 +644,7 @@ async function main() {
   if (cmd === 'gcp') {
     const sub = pkgs.shift();
     try {
-      const r = await require('./gcp')({ log, die, DRY })(sub, { key: pkgs[0], project: GPROJECT, name: NAME, firebase: GFIREBASE, package: PACKAGE, keyHash: KEYHASH, out: OUT, limit: TLIMIT, path: CPATH, hours: CHOURS, severity: GSEVERITY, topic: TTOPIC, device: GDEVICE, title: GTITLE, text: TTEXT });
+      const r = await require('./gcp')({ log, die, DRY })(sub, { key: pkgs[0], project: GPROJECT, name: NAME, firebase: GFIREBASE, package: PACKAGE, keyHash: KEYHASH, out: OUT, limit: TLIMIT, path: CPATH, hours: CHOURS, severity: GSEVERITY, topic: TTOPIC, device: GDEVICE, title: GTITLE, text: TTEXT, data: GDATA });
       if (JSONOUT) console.log(JSON.stringify(r, null, 2));
     } catch (e) { die(e.message.split('\n')[0], 2); }
     process.exit(0);
