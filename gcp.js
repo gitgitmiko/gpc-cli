@@ -118,7 +118,7 @@ module.exports = ({ log, die, DRY }) => {
   async function firestore(project, a) {
     const root = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
     const p = (a.path || '').replace(/^\/+|\/+$/g, '');
-    if (p && !/^[\w.@-]+(\/[\w.@-]+)*$/.test(p)) die('--path: collection or collection/document, e.g. users or users/abc');
+    if (p && (!/^[\w.@-]+(\/[\w.@-]+)*$/.test(p) || /(^|\/)\.+(\/|$)/.test(p))) die('--path: collection or collection/document, e.g. users or users/abc');
     const n = Math.min(300, Math.max(1, Number(a.limit || 20)));
     if (!p) {
       const r = await api('POST', `${root}:listCollectionIds`, { pageSize: 100 });
